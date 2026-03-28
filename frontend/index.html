@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TypeSense — Early Parkinson's Detection AI</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<nav>
+  <div class="logo-wrap">
+    <div class="logo">Type<span>Sense</span></div>
+    <span class="logo-sub">Early Parkinson's Detection</span>
+  </div>
+  <div class="nav-links">
+    <a href="#about">About</a>
+    <a href="#screeningSection" class="nav-test-btn btn-bounce" id="navTestBtn">⚡ Take a Test</a>
+    <a href="#parkinsonsInfo">What is Parkinson's?</a>
+    <a href="https://physionet.org/content/tappy/1.0.0/">MIT Dataset</a>
+  </div>
+  <div class="nav-badge">WEBFLEX</div>
+</nav>
+
+<section class="hero" id="about">
+  <div class="hero-tag">🧠 Parkinson's Early Detection AI</div>
+  <h1>Detect what doctors<br><span class="gold">can't see yet</span></h1>
+  <p class="hero-sub">
+    Parkinson's destroys 60–80% of neurons <em>silently</em> — years before the first tremor.
+    TypeSense detects neurological changes from your everyday typing rhythm.
+    <strong style="color:var(--gold2)">हाथ काँपना</strong> starts in the brain long before you feel it.
+  </p>
+  <div class="hero-stats">
+    <div class="stat-pill"><span class="num">10 Yrs</span><span class="lbl">Earlier Detection</span></div>
+    <div class="stat-pill"><span class="num">85%+</span><span class="lbl">Accuracy</span></div>
+    <div class="stat-pill"><span class="num">7M+</span><span class="lbl">Indians at Risk</span></div>
+    <div class="stat-pill"><span class="num">₹0</span><span class="lbl">Cost to User</span></div>
+  </div>
+  <button class="btn-primary btn-bounce" onclick="smoothTo('screeningSection')">Take Free Screening Test →</button>
+</section>
+
+<section class="section" id="screeningSection">
+  <div class="section-label"><span class="live-dot"></span>Choose Your Screening</div>
+  <h2>Two Ways to <span style="color:var(--gold)">Screen</span></h2>
+  <p>Both paths are free, private, and take under 3 minutes. Pick the one that suits you.</p>
+  <div class="path-grid">
+    <div class="path-card typing-path" onclick="window.location.href='typing.html'">
+      <span class="path-badge">FASTEST · 2 MIN</span>
+      <div class="path-icon">⌨️</div>
+      <div class="path-name">NeuroType</div>
+      <div class="path-tagline">TYPING RHYTHM ANALYSIS</div>
+      <p class="path-desc">Just type a sentence naturally. Our 4-Class LSTM AI reads your keystroke rhythm — hold time, flight time, and hand asymmetry — to detect Parkinson's signals years before tremors appear.</p>
+      <div class="path-meta">⏱ ~2 min &nbsp;·&nbsp; 🎯 85%+ accuracy &nbsp;·&nbsp; No extra hardware</div>
+      <button class="path-btn">Start NeuroType Test →</button>
+    </div>
+    <div class="path-card motion-path" onclick="window.location.href='motion.html'">
+      <span class="path-badge" style="background:rgba(6,182,212,0.15);color:var(--teal);border-color:rgba(6,182,212,0.3);">ANY 2 OF 3 TESTS</span>
+      <div class="path-icon">🧪</div>
+      <div class="path-name">NeuroMotion</div>
+      <div class="path-tagline">MULTI-MODAL MOTOR ANALYSIS</div>
+      <p class="path-desc">Choose any 2 of 3 clinical motor tests — spiral drawing, walking video, or voice recording. The best 2 scores are combined for your result. More signals, deeper insight.</p>
+      <div class="path-meta">⏱ ~3 min &nbsp;·&nbsp; 🎯 Multi-modal &nbsp;·&nbsp; Complete any 2</div>
+      <button class="path-btn">Start NeuroMotion Test →</button>
+    </div>
+  </div>
+</section>
+
+<div class="how-section" id="parkinsonsInfo">
+  <div class="how-inner">
+    <div class="section-label">The Science</div>
+    <h2>What is <span style="color:var(--gold)">Parkinson's</span> Disease?</h2>
+    <p style="color:var(--gray);max-width:600px;margin-bottom:0;">Understanding why early detection matters — and what TypeSense is actually measuring in your body.</p>
+    <div class="pk-grid">
+      <div class="pk-card"><div class="pk-icon">🧠</div><h4>What is it?</h4><p>A progressive neurological disorder where dopamine-producing neurons slowly die. 60–80% of neurons are already gone before the first visible tremor appears.</p></div>
+      <div class="pk-card"><div class="pk-icon">⚠️</div><h4>Why it's silent</h4><p>Typing rhythm changes appear 5–10 years before visible symptoms. Motor biomarkers in walking, voice, and handwriting also show sub-clinical changes early on.</p></div>
+      <div class="pk-card"><div class="pk-icon">💡</div><h4>Why TypeSense?</h4><p>Standard checkups cannot detect Parkinson's early. TypeSense measures keystroke timing and motor patterns that expose neural degradation invisible to the eye.</p></div>
+      <div class="pk-card"><div class="pk-icon">📊</div><h4>Who is at risk?</h4><p>7 million+ Indians are affected. Risk increases after age 60, but early-onset cases exist. Family history, head injuries, and certain toxin exposures increase risk.</p></div>
+      <div class="pk-card"><div class="pk-icon">🩺</div><h4>Early symptoms</h4><p>Subtle tremor in one hand at rest, stiffness, slowed movement (bradykinesia), small handwriting (micrographia), reduced arm swing while walking.</p></div>
+      <div class="pk-card"><div class="pk-icon">✅</div><h4>Early detection helps</h4><p>No cure exists yet — but early detection leads to significantly better quality of life. Medications work best when started before major neuron loss.</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="privacy-bar">
+  <div class="privacy-box">
+    <div class="lock">🔐</div>
+    <div>
+      <h3>Your Privacy is 100% Protected</h3>
+      <p>TypeSense <strong>never stores what you type, record, or upload</strong>. Only anonymous biomarker signals are analyzed. Nothing leaves your device without your knowledge.</p>
+    </div>
+  </div>
+</div>
+
+<div id="chatBubble" style="position:fixed;bottom:2rem;right:2rem;z-index:999;">
+  <div id="chatWindow" style="display:none;flex-direction:column;width:360px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;margin-bottom:1rem;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
+    <div style="padding:1rem 1.2rem;background:linear-gradient(135deg,var(--gold),#B8860B);display:flex;align-items:center;gap:0.8rem;">
+      <img src="charak_ai.png" class="charak-header-img" alt="Charak AI"/>
+      <div><div style="font-family:'Syne',sans-serif;font-weight:700;color:#000;font-size:0.9rem;">Charak <span style="font-size:1.1rem;font-weight:800;">AI</span></div><div style="font-size:0.68rem;color:rgba(0,0,0,0.65);">Ancient Wisdom · Modern Intelligence</div></div>
+    </div>
+    <div id="chatMessages" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.8rem;"></div>
+    <div style="padding:0.8rem;border-top:1px solid var(--border);display:flex;gap:0.5rem;">
+      <input id="chatInput" type="text" placeholder="Ask about Parkinson's..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
+      <button onclick="sendChatMessage()" style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:0.6rem 0.8rem;cursor:pointer;font-weight:700;">↑</button>
+    </div>
+  </div>
+  <button class="charak-img-btn" id="chatToggleBtn" onclick="toggleChat()">
+    <img src="charak_ai.png" alt="Charak AI"/>
+  </button>
+</div>
+
+<footer>TYPESENSE · 4-CLASS LSTM · MIT NeuroQWERTY · WEBFLEX · NEUROTYPE · NEUROMOTION · GAIT · SPIRAL · VOICE</footer>
+
+<script>
+function smoothTo(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.getElementById('navTestBtn').addEventListener('click', function(e) {
+  e.preventDefault();
+  smoothTo('screeningSection');
+});
+</script>
+<script src="doctors.js"></script>
+</body>
+</html>

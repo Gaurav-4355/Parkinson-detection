@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NeuroMotion — Motor Tests · TypeSense</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="tests.css"/>
+  <link rel="stylesheet" href="doctors.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<!-- ═══════════ NAV ═══════════ -->
+<nav>
+  <div class="logo-wrap">
+    <div class="logo">Type<span>Sense</span></div>
+    <span class="logo-sub">Early Parkinson's Detection</span>
+  </div>
+  <div class="nav-links">
+    <a href="index.html">← Home</a>
+    <a href="typing.html" style="color:var(--gold);">Try NeuroType</a>
+    <a href="#neurologistSection">Find Doctor</a>
+  </div>
+  <div class="nav-badge" style="margin-left: auto;">WEBFLEX</div>
+</nav>
+
+<!-- ═══════════ PAGE HEADER ═══════════ -->
+<section class="section" style="padding-bottom:1rem;">
+  <a href="index.html" class="page-back">← Back to Home</a>
+  <div class="section-label" style="color:var(--teal);">🧪 NeuroMotion — Multi-Modal Motor Analysis</div>
+  <h2>Motor <span style="color:var(--teal)">Biomarker Tests</span></h2>
+  <p style="margin-bottom:0;">Niche diye gaye <strong style="color:var(--gold)">2 tests</strong> complete karein. Ye tests aapki body movements ko AI se analyze karte hain. Pahle Spiral Test karein, fir Video Test open hoga.</p>
+</section>
+
+<!-- ═══════════ TEST SELECTOR (3 CARDS) ═══════════ -->
+<section class="section" style="padding-top:0;">
+  <div class="path-grid" style="grid-template-columns: repeat(3, 1fr);">
+    <!-- Card 1: Spiral -->
+    <div class="path-card motion-path" onclick="setMotionOption('A')" id="optionACard" style="border-width:2px; border-color:var(--teal);">
+      <span class="path-badge" id="badgeA">STEP 1</span>
+      <div class="path-icon">🌀</div>
+      <div class="path-name" style="font-size:1.2rem;">Spiral Test</div>
+      <div class="path-tagline">Start here</div>
+      <button class="path-btn" id="btnA" style="font-size:0.8rem; padding:0.6rem;">Start Spiral →</button>
+    </div>
+
+    <!-- Card 2: Gait (Locked until Spiral is done) -->
+    <div class="path-card motion-path" onclick="handleLockedOption('B')" id="optionBCard" style="opacity:0.5; cursor:not-allowed; border-color:var(--border);">
+      <span class="path-badge" id="badgeB">STEP 2</span>
+      <div class="path-icon">🚶</div>
+      <div class="path-name" style="font-size:1.2rem;">Gait Test</div>
+      <div class="path-tagline">After Spiral</div>
+      <button class="path-btn" id="btnB" disabled style="background:var(--gray2); cursor:not-allowed; font-size:0.8rem; padding:0.6rem;">Locked →</button>
+    </div>
+
+    <!-- Card 3: Voice (Optional) -->
+    <div class="path-card motion-path" onclick="setMotionOption('C')" id="optionCCard" style="border-color:var(--border);">
+      <span class="path-badge" style="background:rgba(16,185,129,0.1); color:var(--green);">OPTIONAL</span>
+      <div class="path-icon">🎤</div>
+      <div class="path-name" style="font-size:1.2rem;">Voice Test</div>
+      <div class="path-tagline">Tremor check</div>
+      <button class="path-btn" style="background:linear-gradient(135deg,#10B981,#059669); font-size:0.8rem; padding:0.6rem;">Start Voice →</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ OPTION B: EXERCISE VIDEO TEST (NEW) ═══════════ -->
+<section class="section" id="motionOptionB" style="display:none; padding-top:0;">
+  <div class="section-label" style="color:var(--gold);">🎬 STEP 2 — Smart Exercise Video</div>
+  <h3 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:0.5rem;">Clinical <span style="color:var(--gold)">Movement Test</span></h3>
+  
+  <div class="test-card" id="exerciseCard">
+    <div id="exerciseGuidance" style="text-align:center; margin-bottom:2rem;">
+      <div id="exerciseAnimation" style="width:200px; height:200px; margin:0 auto; background:rgba(255,255,255,0.03); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid var(--border);">
+        <div id="svgContainer"></div>
+      </div>
+      <h4 id="exerciseTitle" style="font-family:'Syne',sans-serif; margin-top:1.5rem; font-size:1.2rem; color:var(--gold);">Finger Tapping</h4>
+      <p id="exerciseDesc" style="font-size:0.9rem; color:var(--gray); max-width:400px; margin:0.5rem auto;">Tap your index finger against your thumb as fast and big as possible.</p>
+      
+      <!-- Step-by-step text guide -->
+      <div id="exerciseStepsList" style="max-width:400px; margin:1.5rem auto; background:rgba(255,255,255,0.02); border-radius:12px; padding:1rem; border:1px solid var(--border);">
+      </div>
+    </div>
+
+    <div class="video-capture-wrap" style="position:relative; border-radius:16px; overflow:hidden; border:2px solid var(--border); background:#000; aspect-ratio:4/3; margin-bottom:1.5rem;">
+      <video id="liveVideo" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover; display:none;"></video>
+      <div id="videoPlaceholder" style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--gray2);">
+        <div style="font-size:3rem; margin-bottom:1rem;">📷</div>
+        <p>Camera inactive</p>
+      </div>
+      <div id="countdownOverlay" style="position:absolute; inset:0; background:rgba(0,0,0,0.5); display:none; align-items:center; justify-content:center; font-size:5rem; font-family:'Syne',sans-serif; font-weight:800; color:var(--gold);">3</div>
+      <div id="recordingIndicator" style="position:absolute; top:1rem; right:1rem; display:none; align-items:center; gap:0.5rem; background:rgba(239,68,68,0.2); padding:0.4rem 0.8rem; border-radius:20px; border:1px solid var(--red);">
+        <div style="width:10px; height:10px; background:var(--red); border-radius:50%; animation: pulse 1s infinite;"></div>
+        <span style="font-size:0.7rem; font-family:'Space Mono',monospace; color:var(--red); font-weight:700;">REC</span>
+      </div>
+    </div>
+
+    <div id="exerciseControls" style="display:flex; gap:1rem; flex-wrap:wrap;">
+      <button class="analyze-btn" id="startRecordBtn" onclick="startExerciseCycle()" style="flex:2;">🎥 Start Live Record</button>
+      <button class="analyze-btn" id="uploadVideoBtn" onclick="document.getElementById('exerciseVideoInput').click()" style="flex:1; background:var(--bg3); color:var(--white); border:1px solid var(--border);">📁 Upload</button>
+      <input type="file" id="exerciseVideoInput" accept="video/*" style="display:none;" onchange="handleExerciseVideoUpload(event)"/>
+    </div>
+
+    <div id="exerciseProgress" style="margin-top:1.5rem; display:none;">
+      <div style="display:flex; justify-content:space-between; font-size:0.7rem; font-family:'Space Mono',monospace; color:var(--gray2); margin-bottom:0.5rem;">
+        <span>EXERCISE PROGRESS</span>
+        <span id="stepCounter">1 / 3</span>
+      </div>
+      <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:10px; overflow:hidden;">
+        <div id="stepBar" style="width:33%; height:100%; background:var(--gold); transition:width 0.3s;"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="motionOptionA" style="display:none;">
+
+<!-- ═══════════ PROGRESS TRACKER ═══════════ -->
+<section class="section" style="padding-bottom:1rem;">
+  <div class="section-label"><span class="live-dot"></span>Screening Progress</div>
+  <p style="font-size:0.85rem; color:var(--gray); margin-bottom:1rem;">Dono tests complete karne ke baad aapka report niche generate hoga.</p>
+    <div class="mp-item" id="mpSpiral">
+      <div class="mp-icon">🌀</div>
+      <div class="mp-name">Spiral</div>
+      <div class="mp-status" id="mpStatusSpiral">NOT DONE</div>
+    </div>
+    <div class="mp-item" id="mpWalking">
+      <div class="mp-icon">🚶</div>
+      <div class="mp-name">Walking</div>
+      <div class="mp-status" id="mpStatusWalking">NOT DONE</div>
+    </div>
+    <div class="mp-item" id="mpVoice">
+      <div class="mp-icon">🎤</div>
+      <div class="mp-name">Voice</div>
+      <div class="mp-status" id="mpStatusVoice">OPTIONAL</div>
+    </div>
+  </div>
+  <button class="analyze-btn" id="viewReportBtn" onclick="showMotionReport()" style="display:none;max-width:300px;">📊 View Combined Report →</button>
+</section>
+
+<!-- ═══════════ SPIRAL TEST ═══════════ -->
+<section class="section" id="spiralSection" style="padding-top:0;">
+  <div class="section-label" style="color:var(--teal);">🌀 STEP 1 — Spiral Drawing</div>
+  <h3 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:0.5rem;">Spiral <span style="color:var(--teal)">Motor Test</span></h3>
+  <p style="margin-bottom:1.5rem;font-size:0.9rem;">Parkinson's causes <strong style="color:var(--teal)">micrographia &amp; tremor</strong> in spiral drawing — one of the earliest visible signs. Upload a photo of a hand-drawn spiral or draw on screen.</p>
+
+  <div class="mode-toggle">
+    <button class="mode-btn mode-active" id="modeUploadBtn" onclick="setSpiralMode('upload')">📷 Upload Photo</button>
+    <button class="mode-btn" id="modeDrawBtn" onclick="setSpiralMode('draw')">🖊️ Draw on Screen</button>
+  </div>
+
+  <!-- UPLOAD MODE -->
+  <div id="uploadModeCard" class="test-card">
+    <div class="spiral-instructions">
+      <div class="spiral-step"><span>1️⃣</span> Patient draws a spiral on paper naturally</div>
+      <div class="spiral-step"><span>2️⃣</span> Take a clear photo &amp; upload below</div>
+      <div class="spiral-step"><span>3️⃣</span> AI analyzes tremor, smoothness &amp; motor control</div>
+    </div>
+    <div class="upload-dropzone" id="uploadDropzone"
+         onclick="document.getElementById('spiralFileInput').click()"
+         ondragover="onDropzoneDragOver(event)" ondragleave="onDropzoneDragLeave(event)" ondrop="onDropzoneDrop(event)">
+      <input type="file" id="spiralFileInput" accept="image/*" style="display:none;" onchange="onSpiralImageSelected(event)"/>
+      <div id="dropzoneContent">
+        <div style="font-size:3rem;margin-bottom:0.6rem;">🌀</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:0.4rem;">Drop spiral photo here</div>
+        <div style="color:var(--gray);font-size:0.82rem;margin-bottom:1rem;">JPG, PNG supported</div>
+        <div class="upload-btn-label">📁 Choose Photo</div>
+      </div>
+      <div id="uploadPreviewWrap" style="display:none;width:100%;"><img id="uploadPreviewImg" style="max-width:100%;max-height:320px;border-radius:10px;object-fit:contain;" alt="Spiral"/></div>
+    </div>
+    <div id="uploadStatus" style="display:none;margin-top:1rem;padding:0.9rem;border-radius:12px;font-size:0.85rem;text-align:center;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.08);color:var(--teal);"><span id="uploadStatusText">Processing...</span></div>
+    <div class="live-metrics" id="uploadMetrics" style="display:none;margin-top:1rem;">
+      <div class="metric-box"><span class="m-val" id="upTremor">—</span><div class="m-lbl">Tremor Score</div></div>
+      <div class="metric-box"><span class="m-val" id="upSmooth">—</span><div class="m-lbl">Smoothness</div></div>
+      <div class="metric-box"><span class="m-val" id="upStroke">—</span><div class="m-lbl">Stroke Width CV</div></div>
+      <div class="metric-box"><span class="m-val" id="upContour">—</span><div class="m-lbl">Contours</div></div>
+    </div>
+    <div style="display:flex;gap:0.8rem;margin-top:1rem;">
+      <button class="analyze-btn" id="uploadAnalyzeBtn" onclick="analyzeSpiralImage()" style="flex:2;display:none;">🧠 Analyze Spiral</button>
+      <button class="analyze-btn" id="uploadClearBtn" onclick="clearUpload()" style="flex:1;display:none;background:var(--bg3);color:var(--white);border:1px solid var(--border);">🗑️ Clear</button>
+    </div>
+  </div>
+
+  <!-- DRAW MODE -->
+  <div id="drawModeCard" class="test-card" style="display:none;">
+    <div class="spiral-canvas-wrap">
+      <canvas id="spiralCanvas" width="500" height="500"></canvas>
+      <div class="spiral-overlay" id="spiralOverlay">
+        <div style="text-align:center;">
+          <div style="font-size:3rem;margin-bottom:1rem;">🌀</div>
+          <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;margin-bottom:1rem;">Follow the golden guide spiral</div>
+          <button class="analyze-btn" onclick="startSpiralDrawing()" style="width:auto;padding:0.7rem 1.8rem;">🖊️ Start Drawing</button>
+        </div>
+      </div>
+    </div>
+    <div class="live-metrics" id="spiralMetrics" style="display:none;margin-top:1rem;">
+      <div class="metric-box"><span class="m-val" id="spiTremor">—</span><div class="m-lbl">Tremor Index</div></div>
+      <div class="metric-box"><span class="m-val" id="spiSpeed">—</span><div class="m-lbl">Speed (px/s)</div></div>
+      <div class="metric-box"><span class="m-val" id="spiConsistency">—</span><div class="m-lbl">Consistency</div></div>
+      <div class="metric-box"><span class="m-val" id="spiPoints">—</span><div class="m-lbl">Points</div></div>
+    </div>
+    <div class="spiral-controls" id="spiralControls" style="display:none;margin-top:1rem;">
+      <button class="analyze-btn" onclick="finishSpiralDrawing()" style="background:var(--green);">✅ Finish Drawing</button>
+      <button class="analyze-btn" onclick="clearSpiralDrawing()" style="background:var(--bg3);border:1px solid var(--border);color:var(--white);">🗑️ Clear</button>
+    </div>
+  </div>
+
+  <!-- SPIRAL RESULT -->
+  <!-- Moved to Results Stack -->
+</section>
+
+<hr class="section-divider"/>
+
+<!-- ═══════════ WALKING TEST (OLD - HIDDEN) ═══════════ -->
+<section class="section" id="walkingSection" style="display:none;">
+  <div class="section-label" style="color:var(--red);">🚶 Test 2 — Walking / Gait</div>
+  <h3 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:0.5rem;">Gait <span style="color:var(--red)">Analysis Test</span></h3>
+  <p style="margin-bottom:1.5rem;font-size:0.9rem;">Upload a short video of the patient <strong style="color:var(--teal)">walking naturally</strong>. AI analyzes arm swing symmetry, stride length, cadence &amp; posture lean.</p>
+
+  <div class="test-card">
+    <div class="spiral-instructions">
+      <div class="spiral-step"><span>1️⃣</span> Patient walks <strong>naturally</strong> — do not try to improve posture</div>
+      <div class="spiral-step"><span>2️⃣</span> <strong>Side view</strong> preferred, full body in frame</div>
+      <div class="spiral-step"><span>3️⃣</span> 5–15 seconds, good lighting, stable camera</div>
+      <div class="spiral-step"><span>4️⃣</span> Upload video below (max 50MB)</div>
+    </div>
+
+    <div class="upload-dropzone" id="walkingDropzone"
+         onclick="document.getElementById('walkingFileInput').click()"
+         ondragover="onWalkingDragOver(event)" ondragleave="onWalkingDragLeave(event)" ondrop="onWalkingDrop(event)">
+      <input type="file" id="walkingFileInput" accept="video/*" style="display:none;" onchange="onWalkingVideoSelected(event)"/>
+      <div id="walkingDropContent">
+        <div style="font-size:3rem;margin-bottom:0.6rem;">🚶</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:0.4rem;">Drop walking video here</div>
+        <div style="color:var(--gray);font-size:0.82rem;margin-bottom:1rem;">MP4, MOV, AVI — max 50MB</div>
+        <div class="upload-btn-label" style="background:rgba(239,68,68,0.12);color:#EF4444;border-color:rgba(239,68,68,0.4);">📹 Choose Video</div>
+      </div>
+      <div id="walkingPreviewWrap" style="display:none;width:100%;"><video id="walkingPreviewVideo" controls style="max-width:100%;max-height:280px;border-radius:10px;"></video></div>
+    </div>
+
+    <div id="walkingStatus" style="display:none;margin-top:1rem;padding:0.9rem;border-radius:12px;font-size:0.85rem;text-align:center;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.06);color:var(--red);"><span id="walkingStatusText">Analyzing...</span></div>
+
+    <div class="live-metrics" id="walkingMetrics" style="display:none;margin-top:1rem;">
+      <div class="metric-box"><span class="m-val" id="wArmSwing">—</span><div class="m-lbl">Arm Swing</div></div>
+      <div class="metric-box"><span class="m-val" id="wStride">—</span><div class="m-lbl">Stride Score</div></div>
+      <div class="metric-box"><span class="m-val" id="wPosture">—</span><div class="m-lbl">Posture</div></div>
+      <div class="metric-box"><span class="m-val" id="wSymmetry">—</span><div class="m-lbl">Symmetry</div></div>
+    </div>
+
+    <div style="display:flex;gap:0.8rem;margin-top:1rem;">
+      <button class="analyze-btn" id="walkingAnalyzeBtn" onclick="analyzeWalkingVideo()" style="flex:2;display:none;background:linear-gradient(135deg,#EF4444,#DC2626);">🧠 Analyze Gait</button>
+      <button class="analyze-btn" id="walkingClearBtn" onclick="clearWalkingUpload()" style="flex:1;display:none;background:var(--bg3);color:var(--white);border:1px solid var(--border);">🗑️ Clear</button>
+    </div>
+  </div>
+
+  <!-- WALKING RESULT -->
+  <!-- Moved to Results Stack -->
+</section>
+
+<hr class="section-divider"/>
+
+<!-- ═══════════ OPTION C: VOICE TEST ═══════════ -->
+<section class="section" id="motionOptionC" style="display:none; padding-top:0;">
+  <div class="section-label" style="color:var(--green);">🎤 STEP 3 — Voice Analysis <span style="font-size:0.7rem;background:rgba(107,114,128,0.2);color:var(--gray);padding:2px 8px;border-radius:8px;margin-left:6px;">OPTIONAL</span></div>
+  <h3 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:0.5rem;">Voice <span style="color:var(--green)">Tremor Test</span></h3>
+  
+  <div class="test-card">
+    <p style="margin-bottom:1rem;font-size:0.9rem;">Apni awaaz check karein. 5 seconds tak <strong style="color:var(--gold)">"Aaaaah"</strong> bolein.</p>
+    
+    <div class="voice-visualizer" id="voiceVisualizer">
+      <canvas id="voiceCanvas" width="600" height="100"></canvas>
+      <div class="voice-vis-label" id="voiceVisLabel">Ready to record</div>
+    </div>
+
+    <div class="voice-timer" id="voiceTimer" style="display:none;">
+      <div class="vt-ring">
+        <svg viewBox="0 0 80 80" width="80" height="80">
+          <circle cx="40" cy="40" r="34" fill="none" stroke="var(--border)" stroke-width="6"/>
+          <circle id="vtArc" cx="40" cy="40" r="34" fill="none" stroke="var(--green)" stroke-width="6" stroke-dasharray="213.6" stroke-dashoffset="213.6" stroke-linecap="round" transform="rotate(-90 40 40)"/>
+        </svg>
+        <div class="vt-secs" id="vtSecs">5</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:0.8rem;margin-top:1.2rem;flex-wrap:wrap;">
+      <button class="analyze-btn" id="voiceStartBtn" onclick="startVoiceRecording()" style="flex:2;background:linear-gradient(135deg,#10B981,#059669);">🎙️ Start Recording</button>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider"/>
+
+<!-- ═══════════ RESULTS STACK (HIDDEN INDIVIDUAL RESULTS) ═══════════ -->
+<section class="section" id="resultsStackSection" style="display:none; padding-top:2rem;">
+  <div class="section-label" style="color:var(--gold);">📋 Detailed Test Results</div>
+  <h2 id="stackTitle" style="display:none;">Test Results Detail</h2>
+  
+  <!-- Spiral Result (Now Hidden) -->
+  <div id="spiralResultBox" style="display:none; margin-bottom:2rem;">
+    <!-- Content kept for data but box hidden -->
+  </div>
+
+  <!-- Gait/Video Result (Now Hidden) -->
+  <div id="walkingResultBox" style="display:none; margin-bottom:2rem;">
+    <!-- Content kept for data but box hidden -->
+  </div>
+</section>
+
+<!-- ═══════════ COMBINED REPORT ═══════════ -->
+<section class="section" id="motionReportSection" style="display:none;">
+  <div class="section-label">📊 Multi-Modal Assessment</div>
+  <h2>Combined <span style="color:var(--gold)">NeuroMotion Report</span></h2>
+
+  <div class="combined-hero" style="flex-wrap:wrap; gap:1.5rem; justify-content:center;">
+    <div class="ch-score-wrap">
+      <div class="ch-score-ring" id="chRing"><span id="chScoreNum">0</span><small>/ 100</small></div>
+      <div class="risk-badge" id="chBadge" style="margin-top:1rem;font-size:1rem;">HEALTHY</div>
+    </div>
+    <div class="ch-summary" style="text-align:center;">
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;margin-bottom:0.5rem;" id="chTitle">No Parkinson's Risk Detected</div>
+      <div style="font-size:0.9rem;color:var(--gray);line-height:1.7;" id="chDesc">Your multi-modal screening results are within healthy range.</div>
+    </div>
+  </div>
+
+  <div class="report-breakdown" id="reportBreakdown"></div>
+
+  <!-- CHARAK AI FULL REPORT -->
+  <div style="margin-top:1.5rem;background:rgba(212,168,67,0.06);border:1px solid rgba(212,168,67,0.2);border-radius:16px;padding:1.8rem;">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.8rem;margin-bottom:1rem;">
+      <div style="display:flex;align-items:center;gap:0.8rem;">
+        <img src="charak_ai.png" class="charak-header-img" alt="Charak AI" style="width:44px;height:44px;"/>
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-size:0.75rem;color:var(--gold);">Charak <span style="font-weight:800;">AI</span> — Full Report</div>
+          <div style="font-size:0.65rem;color:var(--gray2);font-family:monospace;">MULTI-MODAL PARKINSON'S ASSESSMENT</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:0.4rem;">
+        <button class="lang-btn lang-active" id="rpLangEn" onclick="setReportLang('english')">EN</button>
+        <button class="lang-btn" id="rpLangHi" onclick="setReportLang('hindi')">हिंदी</button>
+        <button class="lang-btn" id="rpLangHi2" onclick="setReportLang('hinglish')">Hinglish</button>
+      </div>
+    </div>
+    <div id="combinedAIText" style="font-size:0.9rem;color:var(--gray);line-height:1.8;"><img src="charak_ai.png" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;"/> Complete at least 2 tests to see your combined AI analysis...</div>
+  </div>
+
+  <div style="margin-top:1rem;padding:1rem;background:var(--card);border-radius:10px;border:1px solid var(--border);font-size:0.75rem;color:var(--gray2);line-height:1.7">
+    ⚠️ <strong style="color:var(--white)">Disclaimer:</strong> TypeSense is a screening tool only. It does not replace professional medical diagnosis. Please consult a qualified neurologist for a definitive assessment.
+  </div>
+
+  <div style="display:flex;gap:0.8rem;margin-top:1rem;flex-wrap:wrap;">
+    <button id="reportDoctorBtn" style="display:none;flex:2;padding:1rem;background:linear-gradient(135deg,#06B6D4,#0891B2);color:white;border:none;border-radius:12px;font-family:Syne,sans-serif;font-weight:700;font-size:1rem;cursor:pointer;" onclick="showNeurologistSection()">🏥 Find Neurologist Near You →</button>
+    <button class="analyze-btn" onclick="window.location.href='motion.html'" style="flex:1;background:var(--bg3);color:var(--white);border:1px solid var(--border);">↩ New Screening</button>
+  </div>
+</section>
+
+<!-- ═══════════ DOCTOR SECTION ═══════════ -->
+<div class="section" id="neurologistSection" style="display:none;">
+  <div class="section-label">🏥 Next Steps</div>
+  <h2>Find Neurologists Near You</h2>
+  <p>Real hospitals near your location — powered by OpenStreetMap.</p>
+  <div class="location-bar">
+    <span class="location-icon">📍</span>
+    <div class="location-text">
+      <div class="loc-label">Your Location</div>
+      <div class="loc-value" id="locValue">Detecting...</div>
+    </div>
+    <button class="locate-btn" id="locateBtn" onclick="locateAndFetch()">📍 Update Location</button>
+  </div>
+  <div id="doctorMap"></div>
+  <div class="section-label" style="margin-bottom:1rem;">🏥 Nearby Hospitals</div>
+  <div class="doctors-grid" id="doctorsGrid"><div style="color:var(--gray);text-align:center;padding:2rem;">Loading hospitals...</div></div>
+</div>
+
+<!-- CHARAK AI BUBBLE -->
+<div id="chatBubble" style="position:fixed;bottom:2rem;right:2rem;z-index:999;">
+  <div id="chatWindow" style="display:none;flex-direction:column;width:360px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;margin-bottom:1rem;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
+    <div style="padding:1rem 1.2rem;background:linear-gradient(135deg,var(--gold),#B8860B);display:flex;align-items:center;gap:0.8rem;">
+      <img src="charak_ai.png" class="charak-header-img" alt="Charak AI"/>
+      <div><div style="font-family:'Syne',sans-serif;font-weight:700;color:#000;font-size:0.9rem;">Charak <span style="font-size:1.1rem;font-weight:800;">AI</span></div><div style="font-size:0.68rem;color:rgba(0,0,0,0.65);">Ancient Wisdom · Modern Intelligence</div></div>
+    </div>
+    <div id="chatMessages" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.8rem;"></div>
+    <div style="padding:0.8rem;border-top:1px solid var(--border);display:flex;gap:0.5rem;">
+      <input id="chatInput" type="text" placeholder="Ask about Parkinson's..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
+      <button onclick="sendChatMessage()" style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:0.6rem 0.8rem;cursor:pointer;font-weight:700;">↑</button>
+    </div>
+  </div>
+  <button class="charak-img-btn" id="chatToggleBtn" onclick="toggleChat()"><img src="charak_ai.png" alt="Charak AI"/></button>
+</div>
+
+<div class="privacy-bar">
+  <div class="privacy-box">
+    <div class="lock">🔐</div>
+    <div>
+      <h3>Your Privacy is 100% Protected</h3>
+      <p>TypeSense <strong>never stores what you draw, record, or upload</strong>. Only anonymous biomarker signals are analyzed. Nothing leaves your device without your knowledge.</p>
+    </div>
+  </div>
+</div>
+
+<footer>TYPESENSE · NEUROMOTION · SPIRAL · WALKING · VOICE · MIT NeuroQWERTY · WEBFLEX</footer>
+
+<script src="script.js"></script>
+<script src="tests.js"></script>
+<script src="doctors.js"></script>
+<script>
+function setMotionOption(opt) {
+  const a = document.getElementById('motionOptionA');
+  const b = document.getElementById('motionOptionB');
+  const c = document.getElementById('motionOptionC');
+  const cardA = document.getElementById('optionACard');
+  const cardB = document.getElementById('optionBCard');
+  const cardC = document.getElementById('optionCCard');
+  
+  // Reset all
+  if(a) a.style.display = 'none';
+  if(b) b.style.display = 'none';
+  if(c) c.style.display = 'none';
+  if(cardA) cardA.style.borderColor = 'var(--border)';
+  if(cardB) cardB.style.borderColor = 'var(--border)';
+  if(cardC) cardC.style.borderColor = 'var(--border)';
+  
+  const tr = window.testResults || {};
+
+  if (opt === 'A') {
+    if(a) a.style.display = 'block';
+    if(cardA) cardA.style.borderColor = 'var(--teal)';
+    if(a) a.scrollIntoView({ behavior: 'smooth' });
+  } else if (opt === 'B') {
+    if (!tr.spiral) {
+      alert("Bhai, pahle Spiral Test complete kijiye tabhi Gait Test open hoga.");
+      if(a) a.style.display = 'block';
+      if(cardA) cardA.style.borderColor = 'var(--teal)';
+      return;
+    }
+    if(b) b.style.display = 'block';
+    if(cardB) cardB.style.borderColor = 'var(--gold)';
+    if(b) b.scrollIntoView({ behavior: 'smooth' });
+    if(typeof initExerciseStep === 'function') initExerciseStep(0);
+  } else if (opt === 'C') {
+    if(c) c.style.display = 'block';
+    if(cardC) cardC.style.borderColor = 'var(--green)';
+    if(c) c.scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+function handleLockedOption(opt) {
+  const tr = window.testResults || {};
+  if (opt === 'B' && !tr.spiral) {
+    alert("Bhai, pahle Spiral Test complete kijiye.");
+  } else {
+    setMotionOption(opt);
+  }
+}
+
+function markDone(name) {
+  console.log("MarkDone called for:", name);
+  if (name === 'spiral') {
+    // Update Step 1 Card
+    const badgeA = document.getElementById('badgeA');
+    const btnA = document.getElementById('btnA');
+    if (badgeA) {
+      badgeA.textContent = "STEP 1 (DONE)";
+      badgeA.style.background = "rgba(16,185,129,0.15)";
+      badgeA.style.color = "var(--green)";
+    }
+    if (btnA) btnA.textContent = "Done ✅";
+
+    // Unlock Step 2 Card
+    const cardB = document.getElementById('optionBCard');
+    const btnB = document.getElementById('btnB');
+    const badgeB = document.getElementById('badgeB');
+    if (cardB) {
+      cardB.style.opacity = "1";
+      cardB.style.cursor = "pointer";
+      cardB.style.borderColor = "var(--gold)";
+    }
+    if (btnB) {
+      btnB.disabled = false;
+      btnB.style.background = "linear-gradient(135deg,var(--gold),#B8860B)";
+      btnB.style.cursor = "pointer";
+      btnB.textContent = "Start Gait →";
+    }
+    if (badgeB) badgeB.textContent = "STEP 2 (READY)";
+
+    // Hide Option A section
+    const optA = document.getElementById('motionOptionA');
+    if (optA) optA.style.display = 'none';
+    
+    // Smooth scroll back to top
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    
+    alert("Spiral complete! Ab Step 2 (Gait Test) shuru karein.");
+  }
+
+  if (name === 'walking') {
+    // Update Step 2 Card
+    const badgeB = document.getElementById('badgeB');
+    const btnB = document.getElementById('btnB');
+    if (badgeB) {
+      badgeB.textContent = "STEP 2 (DONE)";
+      badgeB.style.background = "rgba(16,185,129,0.15)";
+      badgeB.style.color = "var(--green)";
+    }
+    if (btnB) btnB.textContent = "Done ✅";
+
+    // Hide Option B section
+    const optB = document.getElementById('motionOptionB');
+    if (optB) optB.style.display = 'none';
+
+    // Show the "View Combined Report" button at the top
+    const viewBtn = document.getElementById('viewReportBtn');
+    if (viewBtn) viewBtn.style.display = 'block';
+    
+    // AUTO-SHOW REPORT: If both main tests are done, show report directly
+    var tr = (typeof testResults !== "undefined") ? testResults : {};
+    if (tr.spiral && tr.walking) {
+      console.log("Both tests done, triggering showMotionReport");
+      setTimeout(() => {
+        showMotionReport();
+      }, 500);
+    } else {
+      console.log("One or more tests missing. Spiral:", tr.spiral, "Walking:", tr.walking);
+      const viewBtn2 = document.getElementById('viewReportBtn');
+      if (viewBtn2) viewBtn2.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+}
+
+function checkAllDone() {
+  // handled in markDone above
+}
+
+function skipVoice() {
+  const s = document.getElementById('mpStatusVoice');
+  if (s) { s.textContent = 'SKIPPED'; }
+}
+
+function showMotionReport() {
+  console.log("ShowMotionReport called");
+  var tr = (typeof testResults !== "undefined") ? testResults : {};
+  console.log("Current testResults:", tr);
+  
+  const availableTests = [];
+  const testDefs = [
+    { key: 'spiral', icon: '🌀', name: 'Spiral Drawing' },
+    { key: 'walking', icon: '🎬', name: 'Exercise Video' },
+    { key: 'voice', icon: '🎤', name: 'Voice Analysis' }
+  ];
+
+  testDefs.forEach(t => {
+    if (tr[t.key] && tr[t.key].score !== undefined) {
+      availableTests.push({ ...t, score: tr[t.key].score, stage: tr[t.key].stage });
+    }
+  });
+
+  if (availableTests.length < 2) {
+    alert('Bhai, kam se kam 2 tests (Spiral + Video) complete karein tabhi report dikhegi.');
+    // Don't return if we are in a demo, but here we want to be strict
+    if (availableTests.length < 1) return; 
+  }
+
+  // BEST 2 LOGIC: Prioritize Spiral and Video over Voice
+  let usedTests = [];
+  const spiralTest = availableTests.find(t => t.key === 'spiral');
+  const walkingTest = availableTests.find(t => t.key === 'walking');
+  const voiceTest = availableTests.find(t => t.key === 'voice');
+
+  if (spiralTest && walkingTest) {
+    usedTests = [spiralTest, walkingTest];
+  } else if (spiralTest) {
+    usedTests = [spiralTest];
+    if (walkingTest) usedTests.push(walkingTest);
+    else if (voiceTest) usedTests.push(voiceTest);
+  } else if (walkingTest) {
+    usedTests = [walkingTest];
+    if (voiceTest) usedTests.push(voiceTest);
+  } else {
+    usedTests = availableTests.slice(0, 2);
+  }
+
+  if (usedTests.length === 0) {
+     alert("Error: No test data found.");
+     return;
+  }
+
+  const combined = Math.round(usedTests.reduce((s, v) => s + v.score, 0) / usedTests.length);
+  const stage = combined < 20 ? 0 : combined < 40 ? 1 : combined < 65 ? 2 : 3;
+  
+  const cfgs = [
+    { badge:'HEALTHY',     cls:'risk-low',      color:'var(--green)' },
+    { badge:'EARLY STAGE', cls:'risk-medium',   color:'var(--gold)' },
+    { badge:'MODERATE',    cls:'risk-high',      color:'var(--red)' },
+    { badge:'ADVANCED',    cls:'risk-critical',  color:'#ff2020' },
+  ];
+  const cfg = cfgs[stage];
+
+  document.getElementById('chScoreNum').textContent = combined;
+  const ring = document.getElementById('chRing');
+  if (ring) { ring.style.borderColor = ring.style.color = cfg.color; }
+  const badge = document.getElementById('chBadge');
+  if (badge) { badge.textContent = cfg.badge; badge.className = 'risk-badge ' + cfg.cls; }
+
+  const titles = { 0:'No Parkinson\'s Risk Detected', 1:'Possible Early Stage Indicators', 2:'Moderate Risk Detected', 3:'High Risk — Urgent Evaluation Advised' };
+  const descs  = { 0:'Your motor screening results are within healthy range.', 1:'Subtle early-stage motor indicators found. Neurologist consultation recommended.', 2:'Multiple motor tests show moderate irregularities. Please consult a neurologist.', 3:'Critical motor pattern changes detected. Please see a neurologist immediately.' };
+  const chTitle = document.getElementById('chTitle'); if(chTitle) chTitle.textContent = titles[stage];
+  const chDesc = document.getElementById('chDesc'); if(chDesc) chDesc.textContent  = descs[stage];
+  const drBtn = document.getElementById('reportDoctorBtn'); if(drBtn) drBtn.style.display = stage > 0 ? 'block' : 'none';
+
+  // Breakdown
+  const breakdown = document.getElementById('reportBreakdown');
+  if (breakdown) {
+    breakdown.innerHTML = '';
+    testDefs.forEach(t => {
+      const r = tr[t.key];
+      const isUsed = usedTests.some(u => u.key === t.key);
+      const c = r ? cfgs[r.stage] : { color:'var(--gray)', cls:'risk-low' };
+      const card = document.createElement('div');
+      card.className = 'rb-card' + (r ? '' : ' not-done');
+      card.innerHTML = `<div class="rb-icon">${t.icon}</div><div class="rb-info"><div class="rb-name">${t.name}${isUsed && r ? ' <span style="font-size:0.65rem;color:var(--green);background:rgba(16,185,129,0.1);padding:1px 6px;border-radius:6px;">COUNTED</span>' : ''}</div><div class="rb-badge-wrap"><span class="risk-badge ${c.cls}" style="font-size:0.7rem;padding:0.25rem 0.8rem;">${r ? r.badge : 'NOT DONE'}</span><span class="rb-score">${r ? r.score+'/100' : '—'}</span></div></div>`;
+      breakdown.appendChild(card);
+    });
+  }
+
+  const sec = document.getElementById('motionReportSection');
+  if (sec) {
+    sec.style.display = 'block';
+    // Scroll to the final report at the very bottom
+    setTimeout(() => sec.scrollIntoView({ behavior:'smooth', block:'start' }), 100);
+  }
+
+  if (typeof generateCombinedAI === 'function') generateCombinedAI(stage, combined);
+}
+
+function showNeurologistSection() {
+  const sec = document.getElementById('neurologistSection');
+  sec.style.display = 'block';
+  setTimeout(() => sec.scrollIntoView({ behavior:'smooth', block:'start' }), 50);
+  if (typeof initDoctorSection === 'function') initDoctorSection();
+}
+</script>
+</body>
+</html>

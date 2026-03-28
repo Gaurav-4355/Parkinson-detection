@@ -1,0 +1,9 @@
+flask
+flask-cors
+scikit-learn
+numpy
+pandas
+torch
+scipy
+groq
+python-dotenv

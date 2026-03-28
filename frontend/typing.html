@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NeuroType — Typing Test · TypeSense</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="doctors.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<!-- ═══════════ NAV ═══════════ -->
+<nav>
+  <div class="logo-wrap">
+    <div class="logo">Type<span>Sense</span></div>
+    <span class="logo-sub">Early Parkinson's Detection</span>
+  </div>
+  <div class="nav-links">
+    <a href="index.html">← Home</a>
+    <a href="motion.html" style="color:var(--teal);">Try NeuroMotion</a>
+    <a href="#neurologistSection">Find Doctor</a>
+  </div>
+  <div class="nav-badge">WEBFLEX</div>
+</nav>
+
+<!-- ═══════════ PAGE HEADER ═══════════ -->
+<section class="section" style="padding-bottom:1rem;">
+  <a href="index.html" class="page-back">← Back to Home</a>
+  <div class="section-label" style="color:var(--gold);">⌨️ NeuroType — Typing Rhythm Analysis</div>
+  <h2>Keystroke <span style="color:var(--gold)">Pattern Test</span></h2>
+  <p style="margin-bottom:0;">Type naturally. Our 4-Class LSTM AI analyzes your keystroke hold time, flight time, and left/right hand asymmetry to detect early Parkinson's signals.</p>
+</section>
+
+<!-- ═══════════ HOW IT WORKS ═══════════ -->
+<div style="background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:2rem 0;margin-bottom:0;">
+  <div style="max-width:900px;margin:0 auto;padding:0 2rem;">
+    <div class="section-label" style="color:var(--gold);margin-bottom:1rem;">How It Works</div>
+    <div class="how-steps">
+      <div class="how-step"><div class="hs-icon">⌨️</div><div class="hs-title">Type</div><div class="hs-desc">Given sentence naturally</div></div>
+      <div class="how-arrow">→</div>
+      <div class="how-step"><div class="hs-icon">⏱</div><div class="hs-title">Measure</div><div class="hs-desc">Hold &amp; flight time ms</div></div>
+      <div class="how-arrow">→</div>
+      <div class="how-step"><div class="hs-icon">↔️</div><div class="hs-title">Asymmetry</div><div class="hs-desc">Left vs right hand</div></div>
+      <div class="how-arrow">→</div>
+      <div class="how-step"><div class="hs-icon">🧠</div><div class="hs-title">LSTM Model</div><div class="hs-desc">4 stages classified</div></div>
+      <div class="how-arrow">→</div>
+      <div class="how-step"><div class="hs-icon">📊</div><div class="hs-title">Result</div><div class="hs-desc">Risk score + stage</div></div>
+      <div class="how-arrow">→</div>
+      <div class="how-step"><div class="hs-icon">🪷</div><div class="hs-title">Charak AI</div><div class="hs-desc">Plain language explanation</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ TYPING TEST ═══════════ -->
+<section class="section" id="typingTestSection">
+  <div class="test-card">
+    <div class="test-prompt">
+      <strong>TYPE THIS PARAGRAPH NATURALLY — DO NOT RUSH OR SLOW DOWN:</strong>
+      <span id="promptText">Loading...</span>
+    </div>
+    <textarea id="typingArea" placeholder="Start typing here at your normal speed..." rows="5"></textarea>
+    <div class="typing-counter" id="charCount">0 keystrokes captured</div>
+    <div class="live-metrics">
+      <div class="metric-box"><span class="m-val" id="avgHold">—</span><div class="m-lbl">Avg Hold (ms)</div></div>
+      <div class="metric-box"><span class="m-val" id="avgFlight">—</span><div class="m-lbl">Avg Flight (ms)</div></div>
+      <div class="metric-box"><span class="m-val" id="variability">—</span><div class="m-lbl">Rhythm CV</div></div>
+      <div class="metric-box"><span class="m-val" id="asymmetry">—</span><div class="m-lbl">L/R Asymmetry</div></div>
+    </div>
+    <button class="analyze-btn" id="analyzeBtn" disabled>Type 30 more keystrokes to enable analysis</button>
+  </div>
+
+  <!-- RESULT BOX -->
+  <div id="typingResultBox" style="display:none;margin-top:2rem;">
+    <div class="result-card">
+      <div class="result-header">
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;">⌨️ NeuroType Analysis</div>
+          <div style="font-size:0.82rem;color:var(--gray)">4-Class LSTM · NeuroQWERTY Dataset</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:1rem;">
+          <div class="risk-badge" id="riskBadge">HEALTHY</div>
+          <div class="score-circle" id="scoreCircle"><span id="scoreNum">0</span><small>/ 100</small></div>
+        </div>
+      </div>
+
+      <div id="stageBanner" style="padding:1.2rem 2.5rem;border-bottom:1px solid var(--border);">
+        <div id="stageTitle" style="font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;margin-bottom:0.3rem;">✅ No Risk Detected</div>
+        <div id="stageDesc" style="font-size:0.88rem;color:var(--gray);"></div>
+        <div id="neuronSection" style="display:none;margin-top:0.8rem;">
+          <div style="font-family:'Space Mono',monospace;font-size:0.68rem;color:var(--gray2);letter-spacing:2px;margin-bottom:0.3rem;">🧠 NEURONS AT RISK</div>
+          <div id="neuronPct" style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.8rem;color:var(--red);">22%</div>
+          <div id="stageNum" style="font-size:0.78rem;color:var(--gray);margin-top:0.2rem;">Stage 1 of 3</div>
+        </div>
+      </div>
+
+      <div class="result-body">
+        <div class="features-grid">
+          <div class="feature-row"><div class="f-label">Key Hold Consistency <span id="f1val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar1" style="width:0%"></div></div></div>
+          <div class="feature-row"><div class="f-label">Flight Time Regularity <span id="f2val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar2" style="width:0%"></div></div></div>
+          <div class="feature-row"><div class="f-label">Rhythm Stability <span id="f3val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar3" style="width:0%"></div></div></div>
+          <div class="feature-row"><div class="f-label">Motor Symmetry <span id="f4val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar4" style="width:0%"></div></div></div>
+        </div>
+        <div class="chart-section"><div class="chart-title">KEYSTROKE FLIGHT TIME PATTERN (MS)</div><canvas id="timingChart"></canvas></div>
+
+        <!-- CHARAK AI EXPLANATION -->
+        <div id="aiExplanationSection" style="display:none;margin-top:1.5rem;background:rgba(212,168,67,0.06);border:1px solid rgba(212,168,67,0.2);border-radius:14px;padding:1.5rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.8rem;margin-bottom:1rem;">
+            <div style="display:flex;align-items:center;gap:0.8rem;">
+              <img src="charak_ai.png" class="charak-header-img" alt="Charak AI" style="width:42px;height:42px;"/>
+              <div>
+                <div style="font-family:'Syne',sans-serif;font-size:0.75rem;color:var(--gold);">Charak <span style="font-weight:800;">AI</span></div>
+                <div style="font-size:0.65rem;color:var(--gray2);font-family:monospace;">ANCIENT WISDOM · MODERN INTELLIGENCE</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button id="langEn" class="lang-btn lang-active">EN</button>
+              <button id="langHi" class="lang-btn">हिंदी</button>
+              <button id="langHinglish" class="lang-btn">Hinglish</button>
+              <button id="reAnalyzeBtn" style="background:rgba(212,168,67,0.15);color:var(--gold);border:1px solid rgba(212,168,67,0.3);border-radius:8px;padding:0.3rem 0.8rem;cursor:pointer;font-size:0.75rem;">🔄</button>
+            </div>
+          </div>
+          <div id="aiExplanationText" style="font-size:0.9rem;color:var(--gray);line-height:1.8;"></div>
+        </div>
+
+        <div style="display:flex;gap:0.8rem;margin-top:1.2rem;flex-wrap:wrap;">
+          <button class="analyze-btn" onclick="resetTypingTest()" style="flex:1;background:var(--bg3);color:var(--white);border:1px solid var(--border);">↩ Retry Test</button>
+          <button id="findDoctorBtn" class="analyze-btn" onclick="showNeurologistSection()" style="flex:2;background:linear-gradient(135deg,#06B6D4,#0891B2);display:none;">🏥 Find Neurologist Near You →</button>
+        </div>
+        <div style="text-align:center;margin-top:0.8rem;">
+          <a href="index.html" style="color:var(--gray2);font-size:0.82rem;text-decoration:none;">← Try a different screening method</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ DOCTOR SECTION ═══════════ -->
+<div class="section" id="neurologistSection" style="display:none;">
+  <div class="section-label">🏥 Next Steps</div>
+  <h2>Find Neurologists Near You</h2>
+  <p>Real hospitals near your location — powered by OpenStreetMap.</p>
+  <div class="location-bar">
+    <span class="location-icon">📍</span>
+    <div class="location-text">
+      <div class="loc-label">Your Location</div>
+      <div class="loc-value" id="locValue">Detecting...</div>
+    </div>
+    <button class="locate-btn" id="locateBtn" onclick="locateUser()">📍 Update Location</button>
+  </div>
+  <div id="doctorMap"></div>
+  <div class="section-label" style="margin-bottom:1rem;">🏥 Nearby Hospitals</div>
+  <div class="doctors-grid" id="doctorsGrid"><div style="color:var(--gray);text-align:center;padding:2rem;">Loading hospitals...</div></div>
+</div>
+
+<!-- CHARAK AI BUBBLE -->
+<div id="chatBubble" style="position:fixed;bottom:2rem;right:2rem;z-index:999;">
+  <div id="chatWindow" style="display:none;flex-direction:column;width:360px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;margin-bottom:1rem;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
+    <div style="padding:1rem 1.2rem;background:linear-gradient(135deg,var(--gold),#B8860B);display:flex;align-items:center;gap:0.8rem;">
+      <img src="charak_ai.png" class="charak-header-img" alt="Charak AI"/>
+      <div><div style="font-family:'Syne',sans-serif;font-weight:700;color:#000;font-size:0.9rem;">Charak <span style="font-size:1.1rem;font-weight:800;">AI</span></div><div style="font-size:0.68rem;color:rgba(0,0,0,0.65);">Ancient Wisdom · Modern Intelligence</div></div>
+    </div>
+    <div id="chatMessages" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.8rem;"></div>
+    <div style="padding:0.8rem;border-top:1px solid var(--border);display:flex;gap:0.5rem;">
+      <input id="chatInput" type="text" placeholder="Ask me anything about Parkinson's..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
+      <button onclick="sendChatMessage()" style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:0.6rem 0.8rem;cursor:pointer;font-weight:700;">↑</button>
+    </div>
+  </div>
+  <button class="charak-img-btn" id="chatToggleBtn" onclick="toggleChat()"><img src="charak_ai.png" alt="Charak AI"/></button>
+</div>
+
+<div class="privacy-bar">
+  <div class="privacy-box">
+    <div class="lock">🔐</div>
+    <div>
+      <h3>Your Privacy is 100% Protected</h3>
+      <p>TypeSense <strong>never stores what you type</strong>. Only anonymous keystroke timing signals are analyzed. Your actual text content is never transmitted.</p>
+    </div>
+  </div>
+</div>
+
+<footer>TYPESENSE · NEUROTYPE · 4-CLASS LSTM · MIT NeuroQWERTY · WEBFLEX</footer>
+
+<script>
+function showNeurologistSection() {
+  const sec = document.getElementById('neurologistSection');
+  sec.style.display = 'block';
+  setTimeout(() => sec.scrollIntoView({ behavior:'smooth', block:'start' }), 50);
+  if (typeof initDoctorSection === 'function') initDoctorSection();
+}
+function locateUser() {
+  if (typeof locateAndFetch === 'function') locateAndFetch();
+}
+// resetTypingTest is fully defined in script.js — no wrapper needed here
+</script>
+<script src="script.js"></script>
+<script src="tests.js"></script>
+<script src="doctors.js"></script>
+</body>
+</html>
