@@ -6,7 +6,7 @@
 // Auto-detect environment: local dev vs production
 var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://127.0.0.1:5000'
-  : 'https://typesense-backend.onrender.com');
+  : 'https://typesense-1-u1dz.onrender.com');
 window.API_BASE = API_BASE;
 
 // ── Global state ──
