@@ -5,8 +5,9 @@ import torch.nn as nn
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, classification_report
 
-MODEL_PATH  = "typesense_lstm.pth"
-SCALER_PATH = "typesense_scaler.pkl"
+BASE_DIR    = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH  = os.path.join(BASE_DIR, "typesense_lstm.pth")
+SCALER_PATH = os.path.join(BASE_DIR, "typesense_scaler.pkl")
 SEQ_LEN     = 20
 INPUT_SIZE  = 2
 
