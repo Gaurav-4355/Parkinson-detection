@@ -14,8 +14,7 @@ CORS(app)
 
 print("=== TypeSense Backend Starting ===", flush=True)
 create_tables()
-load_model()
-print("=== Server Ready ===", flush=True)
+print("=== Server Ready (Port Open) ===", flush=True)
 
 # ── GROQ CLIENT ──
 try:

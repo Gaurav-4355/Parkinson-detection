@@ -49,7 +49,7 @@ def save_session(session_id, features, risk_score, risk_level):
     ))
     conn.commit()
     conn.close()
-    print(f"[DB] Session {session_id} saved — Risk: {risk_level} ({risk_score})")
+    print(f"[DB] Session {session_id} saved - Risk: {risk_level} ({risk_score})", flush=True)
 
 def get_all_sessions():
     conn = get_connection()
