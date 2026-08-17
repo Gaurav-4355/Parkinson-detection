@@ -18,7 +18,6 @@ It leverages **LSTM (Long Short-Term Memory)** neural networks and **AI-driven m
 
 ### ⚙️ Backend (AI & Logic)
 - **NeuroType LSTM**: 4-Class Long Short-Term Memory neural network for typing rhythm analysis.
-- **NeuroMotion Engine**: NumPy & SciPy based feature extraction for detecting micro-tremors in images and videos.
 - **Charak AI Integration**: Real-time multi-lingual explanations (English, Hindi, Hinglish) using Llama-3 (Groq API).
 - **Secure API**: Flask-based RESTful API for handling image/video analysis and AI queries.
 - **Data Privacy**: Media processing is handled anonymously; raw videos/keystrokes are never permanently stored.
@@ -84,8 +83,7 @@ TypeSense doesn't just measure speed (WPM). It measures the **micro-timing** of 
 - Irregular **Flight Time** (gaps between keys).
 - **Rhythm Variability**: High Coefficient of Variation (CV) in typing rhythm.
 
-### 2. Motor Biomarkers
-Using frame-by-frame variance analysis, the system detects **micro-tremors** in spiral drawings and **reduced arm swing** or **postural lean** in walking videos. These are clinical indicators (Bradykinesia and Tremor) of Parkinson's.
+
 
 ---
 
