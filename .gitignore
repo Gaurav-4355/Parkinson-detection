@@ -28,14 +28,9 @@ VENV/
 ENV/
 .env
 
-# Models & Data (Ignore local artifacts)
+# Models & Data (Ignore local databases only)
 backend/*.db
-backend/*.pth
-backend/*.pkl
-backend/*.csv
 *.db
-*.pth
-*.pkl
 
 # IDEs
 .vscode/
