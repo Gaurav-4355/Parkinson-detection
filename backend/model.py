@@ -127,7 +127,7 @@ def load_model():
         return _cached_model, _cached_scaler
     if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
         model = ParkinsonLSTM()
-        model.load_state_dict(torch.load(MODEL_PATH, weights_only=True))
+        model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device('cpu'), weights_only=True))
         model.eval()
         with open(SCALER_PATH, 'rb') as f: scaler = pickle.load(f)
         _cached_model, _cached_scaler = model, scaler

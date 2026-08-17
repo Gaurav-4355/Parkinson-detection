@@ -1,4 +1,5 @@
 import sys, os, uuid, traceback, numpy as np
+os.environ["PYTHONUNBUFFERED"] = "1"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flask import Flask, request, jsonify
 from flask_cors import CORS
@@ -11,10 +12,10 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)
 
-print("=== TypeSense Backend Starting ===")
+print("=== TypeSense Backend Starting ===", flush=True)
 create_tables()
 load_model()
-print("=== Server Ready ===\n")
+print("=== Server Ready ===", flush=True)
 
 # ── GROQ CLIENT ──
 try:
@@ -213,6 +214,16 @@ TypeSense uses a 4-class LSTM neural network trained on NeuroQWERTY dataset to c
         traceback.print_exc()
         return jsonify({"reply": "Sorry, I couldn't process that. Please try again."}), 200
 
+# ── ROOT ROUTE ──
+@app.route('/', methods=['GET'])
+def root():
+    return jsonify({
+        "status": "online",
+        "service": "TypeSense Backend",
+        "model": "4-Class LSTM",
+        "health": "/health"
+    }), 200
+
 # ── HEALTH CHECK ──
 @app.route('/health', methods=['GET'])
 def health():
@@ -224,5 +235,6 @@ def health():
     })
 
 if __name__ == '__main__':
-    print("Server at http://127.0.0.1:5000")
-    app.run(debug=True, port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    print(f"Server starting on http://0.0.0.0:{port}", flush=True)
+    app.run(host="0.0.0.0", port=port)
