@@ -1,6 +1,7 @@
+import sys, os, uuid, traceback, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import uuid, os, traceback, numpy as np
 from dotenv import load_dotenv
 from model    import predict_risk, load_model
 from database import create_tables, save_session, get_session_count

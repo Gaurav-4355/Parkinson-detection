@@ -1,7 +1,13 @@
 /* ═══════════════════════════════════════════════════════
    TYPESENSE — TESTS MODULE
-   Hub navigation · Spiral · Voice · Walking · Report
+   Hub navigation · Voice · Walking · Report
 ═══════════════════════════════════════════════════════ */
+
+// Auto-detect environment: local dev vs production
+var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ? 'http://127.0.0.1:5000'
+  : 'https://typesense-backend.onrender.com');
+window.API_BASE = API_BASE;
 
 // ── Global state ──
 window.testResults = window.testResults || { typing: null, spiral: null, voice: null, walking: null };
@@ -163,9 +169,15 @@ async function analyzeSpiralImage() {
   status.style.display = 'block';
   document.getElementById('uploadStatusText').textContent = '🔬 Extracting spiral features...';
 
-  let result;
+  // NeuroMotion (spiral) has been removed — show friendly message
+  btn.textContent = 'Start Analysis'; btn.disabled = false;
+  status.style.display = 'none';
+  alert('Spiral drawing test is not available in this version. Please use the NeuroType typing test from the Home page.');
+  return;
+
+  let result; // unreachable — kept for structure
   try {
-    const res = await fetch('http://127.0.0.1:5000/analyze-spiral', {
+    const res = await fetch(`${API_BASE}/analyze-spiral`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image: uploadedImageData }),
     });
@@ -749,7 +761,7 @@ async function generateCombinedAI(stageOverride, scoreOverride) {
   };
 
   try {
-    const res=await fetch('http://127.0.0.1:5000/ai-explain',{
+    const res=await fetch(`${API_BASE}/ai-explain`,{
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ stage, risk_score:score, neuron_pct:null, avg_hold:100, avg_flight:180, cv_hold:0.2, language:lang, custom_prompt:prompts[lang] }),
     });

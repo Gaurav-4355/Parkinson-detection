@@ -1,5 +1,11 @@
 // ─── TypeSense — Main Script ───
 
+// Auto-detect environment: local dev vs production (Render)
+var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ? 'http://127.0.0.1:5000'
+  : 'https://typesense-backend.onrender.com');
+window.API_BASE = API_BASE;
+
 const SENTENCES = [
   "I went to the market today to buy some fruits and vegetables. The weather was nice and sunny. I met my friend there and we talked for a while.",
   "My name is Raj and I live in Delhi. Every morning I wake up and drink a cup of tea. Then I go for a walk in the park near my house.",
@@ -151,7 +157,7 @@ async function analyzeTyping() {
 
   let result;
   try {
-    const res = await fetch('http://127.0.0.1:5000/analyze', {
+    const res = await fetch(`${API_BASE}/analyze`, {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify(payload),
@@ -367,7 +373,7 @@ async function getAIExplanation(result, features) {
   txt.innerHTML = '<img src="charak_saint.jpg" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;"/>'
                 + '<span style="color:var(--gray);font-size:0.85rem;">Charak AI is reading your results...</span>';
   try {
-    const res = await fetch('http://127.0.0.1:5000/ai-explain', {
+    const res = await fetch(`${API_BASE}/ai-explain`, {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({

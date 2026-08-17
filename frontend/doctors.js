@@ -1,4 +1,11 @@
 // ─── TypeSense — Charak AI & Hospital Finder ───
+
+// Auto-detect environment: local dev vs production
+var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ? 'http://127.0.0.1:5000'
+  : 'https://typesense-backend.onrender.com');
+window.API_BASE = API_BASE;
+
 let userLat      = 28.6692;
 let userLng      = 77.4538;
 let userCity     = 'Delhi';
@@ -243,7 +250,7 @@ async function sendChatMessage() {
   appendChatMsg('ai', '<span class="typing-dots">●●●</span>');
   chatHistory.push({role:'user', content:msg});
   try {
-    const res = await fetch('http://127.0.0.1:5000/ai-chat', {
+    const res = await fetch(`${API_BASE}/ai-chat`, {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ message:msg, history:chatHistory.slice(-6) }),
     });
