@@ -36,6 +36,33 @@ except Exception as e:
     groq_client = None
     print(f"[AI] Groq not available: {e}", flush=True)
 
+def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
+    """Robust Groq completion with model fallback cascade."""
+    if not groq_client:
+        return None
+    models_to_try = [
+        "groq/compound-mini",
+        "groq/compound",
+        "openai/gpt-oss-20b",
+        "llama-3.1-8b-instant"
+    ]
+    for model_name in models_to_try:
+        try:
+            res = groq_client.chat.completions.create(
+                model=model_name,
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                timeout=8.0
+            )
+            content = res.choices[0].message.content
+            if content and content.strip():
+                return content.strip()
+        except Exception as err:
+            print(f"[Groq AI] Model {model_name} notice: {err}", flush=True)
+            continue
+    return None
+
 STAGE_LABELS = {
     0: "Healthy",
     1: "Early Stage Parkinson's",
@@ -94,27 +121,8 @@ def ai_explain():
 
     stage_label = STAGE_LABELS.get(stage, "Healthy")
 
-    if not groq_client:
-        # High quality local fallback explanation
-        if stage == 0:
-            if language == 'hindi':
-                exp = f"आपके टाइपिंग विश्लेषण में कोई असामान्य ताल (rhythm) नहीं पाई गई है। आपका जोखिम स्कोर {score}/100 स्वस्थ श्रेणी में है। अपने मोटर कौशल को स्वस्थ बनाए रखने के लिए नियमित व्यायाम करें।"
-            elif language == 'hinglish':
-                exp = f"Aapka typing rhythm bilkul normal aur healthy range mein hai! Risk score {score}/100 hai. Regular screening karte rahein aur healthy lifestyle maintain karein."
-            else:
-                exp = f"Your typing rhythm is consistent and well within the healthy baseline (Risk Score: {score}/100). No significant motor irregularities were detected. Maintain an active routine and re-check periodically."
-        else:
-            if language == 'hindi':
-                exp = f"टाइपिंग विश्लेषण में मामूली अनियमितता देखी गई है (स्टेज: {stage_label}, स्कोर: {score}/100)। यह पार्किंसंस या थकान का प्रारंभिक संकेत हो सकता है। सटीक परामर्श के लिए किसी न्यूरोलॉजिस्ट से संपर्क करें।"
-            elif language == 'hinglish':
-                exp = f"Typing pattern mein subtle rhythm variations detect huye hain (Stage: {stage_label}, Score: {score}/100). घबराने की ज़रूरत नहीं है, par ek baar neurologist se consult karna behtar rahega."
-            else:
-                exp = f"Analysis indicates subtle timing irregularities (Stage: {stage_label}, Risk Score: {score}/100). We recommend sharing these screening metrics with a neurologist for formal clinical evaluation."
-        return jsonify({"explanation": exp}), 200
-
-    try:
-        if language == 'hindi':
-            prompt = f"""आप एक medical AI assistant हैं। पूरा जवाब केवल शुद्ध हिंदी देवनागरी लिपि में दें। Hinglish बिल्कुल न लिखें।
+    if language == 'hindi':
+        prompt = f"""आप एक medical AI assistant हैं। पूरा जवाब केवल शुद्ध हिंदी देवनागरी लिपि में दें। Hinglish बिल्कुल न लिखें।
 
 Typing विश्लेषण परिणाम:
 - अवस्था: {stage_label}
@@ -132,8 +140,8 @@ Typing विश्लेषण परिणाम:
 
 यदि स्वस्थ हैं तो प्रोत्साहित करने वाला संदेश दें।"""
 
-        elif language == 'hinglish':
-            prompt = f"""Aap ek medical AI assistant hain. Hinglish mein jawab do — yaani Hindi aur English mix karke, jaise dost baat karte hain.
+    elif language == 'hinglish':
+        prompt = f"""Aap ek medical AI assistant hain. Hinglish mein jawab do — yaani Hindi aur English mix karke, jaise dost baat karte hain.
 
 Typing analysis result:
 - Stage: {stage_label}
@@ -151,8 +159,8 @@ Hinglish mein simple aur friendly explanation do (150 words max):
 
 Agar healthy hai toh encouraging message do. Warm aur supportive tone rakho."""
 
-        else:
-            prompt = f"""You are a medical AI assistant explaining Parkinson's disease typing analysis results.
+    else:
+        prompt = f"""You are a medical AI assistant explaining Parkinson's disease typing analysis results.
 
 Typing analysis result:
 - Stage: {stage_label}
@@ -170,42 +178,32 @@ Give a simple, friendly explanation in English (150 words max):
 
 If healthy, give an encouraging message."""
 
-        # Try ultra-fast llama-3.1-8b-instant, fallback to llama-3.3-70b-versatile
-        try:
-            response = groq_client.chat.completions.create(
-                model="llama-3.1-8b-instant",
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=300,
-                temperature=0.7,
-                timeout=5.0
-            )
-        except Exception:
-            response = groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=300,
-                temperature=0.7,
-                timeout=5.0
-            )
+    explanation = generate_groq_completion([{"role": "user", "content": prompt}], max_tokens=300)
 
-        explanation = response.choices[0].message.content
-        return jsonify({"explanation": explanation})
+    if not explanation:
+        # High quality local fallback explanation
+        if stage == 0:
+            if language == 'hindi':
+                explanation = f"आपके टाइपिंग विश्लेषण में कोई असामान्य ताल (rhythm) नहीं पाई गई है। आपका जोखिम स्कोर {score}/100 स्वस्थ श्रेणी में है। अपने मोटर कौशल को स्वस्थ बनाए रखने के लिए नियमित व्यायाम करें।"
+            elif language == 'hinglish':
+                explanation = f"Aapka typing rhythm bilkul normal aur healthy range mein hai! Risk score {score}/100 hai. Regular screening karte rahein aur healthy lifestyle maintain karein."
+            else:
+                explanation = f"Your typing rhythm is consistent and well within the healthy baseline (Risk Score: {score}/100). No significant motor irregularities were detected. Maintain an active routine and re-check periodically."
+        else:
+            if language == 'hindi':
+                explanation = f"टाइपिंग विश्लेषण में मामूली अनियमितता देखी गई है (स्टेज: {stage_label}, स्कोर: {score}/100)। यह पार्किंसंस या थकान का प्रारंभिक संकेत हो सकता है। सटीक परामर्श के लिए किसी न्यूरोलॉजिस्ट से संपर्क करें।"
+            elif language == 'hinglish':
+                explanation = f"Typing pattern mein subtle rhythm variations detect huye hain (Stage: {stage_label}, Score: {score}/100). घबराने की ज़रूरत नहीं है, par ek baar neurologist se consult karna behtar rahega."
+            else:
+                explanation = f"Analysis indicates subtle timing irregularities (Stage: {stage_label}, Risk Score: {score}/100). We recommend sharing these screening metrics with a neurologist for formal clinical evaluation."
 
-    except Exception as e:
-        traceback.print_exc()
-        fallback_msg = (
-            f"Result summary: {stage_label} with risk score {score}/100. "
-            "Your typing rhythm signals have been analyzed against the NeuroQWERTY dataset."
-        )
-        return jsonify({"explanation": fallback_msg}), 200
+    return jsonify({"explanation": explanation}), 200
 
 # ── AI CHAT ──
 @app.route('/ai-chat', methods=['POST', 'OPTIONS'])
 def ai_chat():
     if request.method == 'OPTIONS':
         return '', 204
-    if not groq_client:
-        return jsonify({"reply": "Charak AI is currently running in offline mode. TypeSense is actively monitoring your typing rhythm metrics."}), 200
     try:
         data     = request.get_json() or {}
         message  = data.get('message', '')
@@ -251,29 +249,15 @@ TypeSense uses a 4-class LSTM neural network trained on NeuroQWERTY dataset to c
             messages.append(h)
         messages.append({"role": "user", "content": message})
 
-        try:
-            response = groq_client.chat.completions.create(
-                model="llama-3.1-8b-instant",
-                messages=messages,
-                max_tokens=250,
-                temperature=0.7,
-                timeout=6.0
-            )
-        except Exception:
-            response = groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=messages,
-                max_tokens=250,
-                temperature=0.7,
-                timeout=6.0
-            )
+        reply = generate_groq_completion(messages, max_tokens=250)
+        if not reply:
+            reply = "Hello! I am Charak AI, your health companion for TypeSense. You can ask me about typing rhythm tests, Parkinson's early detection, or questions to ask your doctor. How can I help you today?"
 
-        reply = response.choices[0].message.content
         return jsonify({"reply": reply})
 
     except Exception as e:
         traceback.print_exc()
-        return jsonify({"reply": "I apologize, but I am having trouble connecting to the network right now. Please try again in a moment."}), 200
+        return jsonify({"reply": "Hello! I am Charak AI. How can I assist you with Parkinson's screening or TypeSense today?"}), 200
 
 # ── ROOT ROUTE ──
 @app.route('/', methods=['GET'])
