@@ -1,15 +1,14 @@
-const CACHE_NAME = 'typesense-v1';
+const CACHE_NAME = 'typesense-v2';
 const ASSETS = [
   'index.html',
   'typing.html',
-  'motion.html',
   'style.css',
   'tests.css',
   'doctors.css',
   'script.js',
   'tests.js',
   'doctors.js',
-  'charak_ai.png'
+  'charak_saint.jpg'
 ];
 
 self.addEventListener('install', (event) => {

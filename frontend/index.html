@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css"/>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#06b6d4">
-  <link rel="apple-touch-icon" href="charak_ai.png">
+  <link rel="apple-touch-icon" href="charak_saint.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
 </head>
 <body>
@@ -54,27 +54,18 @@
 </section>
 
 <section class="section" id="screeningSection">
-  <div class="section-label"><span class="live-dot"></span>Choose Your Screening</div>
-  <h2>Two Ways to <span style="color:var(--gold)">Screen</span></h2>
-  <p>Both paths are free, private, and take under 3 minutes. Pick the one that suits you.</p>
-  <div class="path-grid">
-    <div class="path-card typing-path" onclick="window.location.href='typing.html'">
-      <span class="path-badge">FASTEST · 2 MIN</span>
+  <div class="section-label"><span class="live-dot"></span>Free Parkinson's Screening</div>
+  <h2>Take the <span style="color:var(--gold)">NeuroType</span> Test</h2>
+  <p>Free, private, and takes under 2 minutes. Just type naturally — no extra hardware needed.</p>
+  <div style="max-width:600px;margin:2rem auto 0;">
+    <div class="path-card typing-path" onclick="window.location.href='typing.html'" style="text-align:center;">
+      <span class="path-badge">FREE · 2 MIN · NO HARDWARE</span>
       <div class="path-icon">⌨️</div>
       <div class="path-name">NeuroType</div>
-      <div class="path-tagline">TYPING RHYTHM ANALYSIS</div>
-      <p class="path-desc">Just type a sentence naturally. Our 4-Class LSTM AI reads your keystroke rhythm — hold time, flight time, and hand asymmetry — to detect Parkinson's signals years before tremors appear.</p>
-      <div class="path-meta">⏱ ~2 min &nbsp;·&nbsp; 🎯 85%+ accuracy &nbsp;·&nbsp; No extra hardware</div>
-      <button class="path-btn">Start NeuroType Test →</button>
-    </div>
-    <div class="path-card motion-path" onclick="window.location.href='motion.html'">
-      <span class="path-badge" style="background:rgba(6,182,212,0.15);color:var(--teal);border-color:rgba(6,182,212,0.3);">ANY 2 OF 3 TESTS</span>
-      <div class="path-icon">🧪</div>
-      <div class="path-name">NeuroMotion</div>
-      <div class="path-tagline">MULTI-MODAL MOTOR ANALYSIS</div>
-      <p class="path-desc">Choose any 2 of 3 clinical motor tests — spiral drawing, walking video, or voice recording. The best 2 scores are combined for your result. More signals, deeper insight.</p>
-      <div class="path-meta">⏱ ~3 min &nbsp;·&nbsp; 🎯 Multi-modal &nbsp;·&nbsp; Complete any 2</div>
-      <button class="path-btn">Start NeuroMotion Test →</button>
+      <div class="path-tagline">AI-POWERED EARLY DETECTION</div>
+      <p class="path-desc">Type a sentence at your normal pace. Our AI listens to your natural typing rhythm to screen for early signs of Parkinson's Disease — completely private and instant.</p>
+      <div class="path-meta">⏱ ~2 min &nbsp;·&nbsp; 🎯 85%+ accuracy &nbsp;·&nbsp; Works on any keyboard</div>
+      <button class="path-btn">Start Free Screening →</button>
     </div>
   </div>
 </section>
@@ -108,21 +99,21 @@
 <div id="chatBubble" style="position:fixed;bottom:2rem;right:2rem;z-index:999;">
   <div id="chatWindow" style="display:none;flex-direction:column;width:360px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;margin-bottom:1rem;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
     <div style="padding:1rem 1.2rem;background:linear-gradient(135deg,var(--gold),#B8860B);display:flex;align-items:center;gap:0.8rem;">
-      <img src="charak_ai.png" class="charak-header-img" alt="Charak AI"/>
+      <img src="charak_saint.jpg" class="charak-header-img" alt="Charak AI"/>
       <div><div style="font-family:'Syne',sans-serif;font-weight:700;color:#000;font-size:0.9rem;">Charak <span style="font-size:1.1rem;font-weight:800;">AI</span></div><div style="font-size:0.68rem;color:rgba(0,0,0,0.65);">Ancient Wisdom · Modern Intelligence</div></div>
     </div>
     <div id="chatMessages" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.8rem;"></div>
     <div style="padding:0.8rem;border-top:1px solid var(--border);display:flex;gap:0.5rem;">
-      <input id="chatInput" type="text" placeholder="Ask about Parkinson's..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
+      <input id="chatInput" type="text" placeholder="Ask me anything about Parkinson's..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
       <button onclick="sendChatMessage()" style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:0.6rem 0.8rem;cursor:pointer;font-weight:700;">↑</button>
     </div>
   </div>
   <button class="charak-img-btn" id="chatToggleBtn" onclick="toggleChat()">
-    <img src="charak_ai.png" alt="Charak AI"/>
+    <img src="charak_saint.jpg" alt="Charak AI"/>
   </button>
 </div>
 
-<footer>TYPESENSE · 4-CLASS LSTM · MIT NeuroQWERTY · WEBFLEX · NEUROTYPE · NEUROMOTION · GAIT · SPIRAL · VOICE</footer>
+<footer>TYPESENSE · AI-POWERED · MIT NeuroQWERTY · WEBFLEX · NEUROTYPE</footer>
 
 <script>
 function smoothTo(id) {

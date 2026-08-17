@@ -364,8 +364,8 @@ async function getAIExplanation(result, features) {
   const txt = document.getElementById('aiExplanationText');
   if (!sec || !txt) return;
   sec.style.display = 'block';
-  txt.innerHTML = '<img src="charak_ai.png" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;"/>'
-                + '<span style="color:var(--gray);font-size:0.85rem;">Charak AI is analyzing your results...</span>';
+  txt.innerHTML = '<img src="charak_saint.jpg" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;"/>'
+                + '<span style="color:var(--gray);font-size:0.85rem;">Charak AI is reading your results...</span>';
   try {
     const res = await fetch('http://127.0.0.1:5000/ai-explain', {
       method: 'POST',

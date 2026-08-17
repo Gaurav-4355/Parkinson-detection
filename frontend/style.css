@@ -682,21 +682,18 @@ footer {
 }
 .lang-btn:hover { opacity: 0.85; }
 
-/* ─── Charak AI Avatar Animations ─── */
-@keyframes charakPulse {
-  0%,100% { box-shadow: 0 0 8px rgba(212,168,67,0.4), 0 4px 20px rgba(212,168,67,0.3); transform: scale(1); }
-  50%      { box-shadow: 0 0 20px rgba(212,168,67,0.8), 0 4px 24px rgba(212,168,67,0.5); transform: scale(1.04); }
-}
+/* ─── Charak AI Avatar ─── */
 @keyframes charakFloat {
   0%,100% { transform: translateY(0px); }
   50%      { transform: translateY(-4px); }
 }
 #chatToggleBtn {
-  animation: charakPulse 2.5s ease-in-out infinite;
+  /* calm glow — no spinning or pulsing */
+  box-shadow: 0 0 12px rgba(212,168,67,0.45), 0 4px 20px rgba(212,168,67,0.3);
 }
 #chatToggleBtn:hover {
-  animation: none;
-  transform: scale(1.1) !important;
+  transform: scale(1.1);
+  box-shadow: 0 0 22px rgba(212,168,67,0.65), 0 6px 24px rgba(212,168,67,0.45);
 }
 
 /* ─── V12 ADDITIONS ─── */
@@ -948,13 +945,13 @@ footer {
   padding: 0;
   cursor: pointer;
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(212,168,67,0.5);
-  transition: transform 0.2s;
+  box-shadow: 0 4px 20px rgba(212,168,67,0.45);
+  transition: transform 0.2s, box-shadow 0.2s;
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
-  animation: charakPulse 2.5s ease-in-out infinite;
+  /* no animation — saint stays in meditation */
   margin-left: auto;
 }
 .charak-img-btn img {

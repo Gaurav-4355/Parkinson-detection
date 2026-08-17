@@ -732,7 +732,7 @@ function showFinalReport() {
 
 async function generateCombinedAI(stageOverride, scoreOverride) {
   const txt=document.getElementById('combinedAIText');
-  txt.innerHTML='<img src="charak_ai.png" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;"/> Charak AI is composing your full report...';
+  txt.innerHTML='<img src="charak_saint.jpg" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;"/> Charak AI is composing your full report...';
 
   const tr=testResults.typing,  sr=testResults.spiral;
   const vr=testResults.voice,   wr=testResults.walking;

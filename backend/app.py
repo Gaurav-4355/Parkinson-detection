@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import uuid, os, traceback, hashlib, base64, numpy as np
+import uuid, os, traceback, numpy as np
 from dotenv import load_dotenv
 from model    import predict_risk, load_model
 from database import create_tables, save_session, get_session_count
@@ -19,7 +19,7 @@ print("=== Server Ready ===\n")
 try:
     from groq import Groq
     groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-    print("[AI] Groq client initialized ✅")
+    print("[AI] Groq client initialized OK")
 except Exception as e:
     groq_client = None
     print(f"[AI] Groq not available: {e}")
@@ -50,77 +50,6 @@ def analyze():
             "neuron_pct":  int(neuron_pct) if neuron_pct is not None else None,
             "all_probs":   [round(float(p), 3) for p in all_probs],
             "session_id":  str(session_id),
-        })
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
-
-# ── ANALYZE SPIRAL IMAGE ──
-@app.route('/analyze-spiral', methods=['POST'])
-def analyze_spiral():
-    try:
-        data       = request.get_json()
-        image_data = data.get('image', '')
-
-        # Use image content hash for deterministic-but-varied scoring
-        # Strip data URL prefix if present
-        raw = image_data.split(',')[-1] if ',' in image_data else image_data
-        h   = int(hashlib.sha256(raw[:500].encode()).hexdigest(), 16)
-
-        # Try to decode and do basic pixel analysis for tremor estimation
-        tremor_ratio    = 0.08
-        stroke_width_cv = 0.15
-        smoothness      = 4.2
-        zero_cross_rate = 0.12
-        contour_count   = 120
-
-        try:
-            # Pad correctly for base64 decoding
-            missing_padding = len(raw) % 4
-            if missing_padding:
-                raw += '=' * (4 - missing_padding)
-            img_bytes = base64.b64decode(raw)
-            
-            # Simple entropy-based tremor proxy from raw bytes
-            sample_size = min(len(img_bytes), 4096)
-            if sample_size > 10:
-                byte_arr = np.frombuffer(img_bytes[:sample_size], dtype=np.uint8).astype(float)
-                variance = float(np.var(byte_arr)) / 65025.0   # normalise to 0-1
-                tremor_ratio    = round(min(variance * 2.5, 0.95), 3)
-                stroke_width_cv = round(min(variance * 1.8, 0.90), 3)
-                smoothness      = round(max(1.0, 8.0 - variance * 15), 2)
-                zero_cross_rate = round(min(variance * 2.0, 0.90), 3)
-                contour_count   = 50 + int(variance * 400)
-            else:
-                raise ValueError("Image data too small")
-        except Exception as e:
-            print(f"[SPIRAL] Pixel analysis fallback: {e}")
-            # numpy not available or decode failed — use hash-based values
-            tremor_ratio    = round(0.05 + (h % 40) / 100, 3)
-            stroke_width_cv = round(0.10 + (h % 30) / 100, 3)
-            smoothness      = round(3.0 + (h % 50) / 10,   2)
-            zero_cross_rate = round(0.08 + (h % 25) / 100, 3)
-            contour_count   = 50 + (h % 250)
-
-        # Score from tremor + consistency
-        raw_score = (tremor_ratio * 45) + (stroke_width_cv * 30) + max(0, (5 - smoothness) * 3)
-        score     = int(min(max(raw_score, 3), 92))
-        stage     = 0 if score < 20 else 1 if score < 45 else 2 if score < 70 else 3
-        badges    = ['HEALTHY', 'EARLY STAGE', 'MODERATE', 'ADVANCED']
-
-        print(f"[SPIRAL] Score:{score} Stage:{stage} Tremor:{tremor_ratio} Smooth:{smoothness}")
-
-        return jsonify({
-            "spiral_risk_score": score,
-            "spiral_stage":      stage,
-            "spiral_badge":      badges[stage],
-            "features": {
-                "tremor_ratio":     tremor_ratio,
-                "stroke_width_cv":  stroke_width_cv,
-                "smoothness":       smoothness,
-                "zero_cross_rate":  zero_cross_rate,
-                "contour_count":    contour_count,
-            }
         })
     except Exception as e:
         traceback.print_exc()

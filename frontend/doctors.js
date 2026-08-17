@@ -206,7 +206,7 @@ function toggleChat() {
       btn.innerHTML = '<span style="font-size:1.6rem;font-weight:700;color:#000;">✕</span>';
       btn.style.background = 'var(--gold)';
     } else {
-      btn.innerHTML = '<img src="charak_ai.png" alt="Charak AI" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>';
+      btn.innerHTML = '<img src="charak_saint.jpg" alt="Charak AI" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>';
       btn.style.background = 'transparent';
     }
   }
