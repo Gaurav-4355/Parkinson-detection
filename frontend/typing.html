@@ -19,7 +19,7 @@
   </div>
   <div class="nav-links">
     <a href="index.html">← Home</a>
-    <a href="#neurologistSection">Find Doctor</a>
+    <a href="#neurologistSection" onclick="event.preventDefault(); showAndInitDoctorSection();">Find Doctor</a>
   </div>
   <div class="nav-badge">WEBFLEX</div>
 </nav>
@@ -178,10 +178,8 @@
 
 <script>
 function showNeurologistSection() {
-  const sec = document.getElementById('neurologistSection');
-  sec.style.display = 'block';
-  setTimeout(() => sec.scrollIntoView({ behavior:'smooth', block:'start' }), 50);
-  if (typeof initDoctorSection === 'function') initDoctorSection();
+  doctorsLoaded = false;   // allow re-init if called from result button
+  showAndInitDoctorSection();
 }
 function locateUser() {
   if (typeof locateAndFetch === 'function') locateAndFetch();

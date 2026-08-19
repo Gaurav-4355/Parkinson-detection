@@ -1,17 +1,13 @@
 // ─── TypeSense — Charak AI & Hospital Finder ───
+// Note: API_BASE is already set by config.js which is loaded first.
 
-// Auto-detect environment: local dev vs production
-var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? 'http://127.0.0.1:5000'
-  : 'https://typesense-1-u1dz.onrender.com');
-window.API_BASE = API_BASE;
-
-let userLat      = 28.6692;
-let userLng      = 77.4538;
-let userCity     = 'Delhi';
-let allHospitals = [];
-let chatHistory  = [];
-let isChatOpen   = false;
+let userLat        = 28.6692;
+let userLng        = 77.4538;
+let userCity       = 'Delhi';
+let allHospitals   = [];
+let chatHistory    = [];
+let isChatOpen     = false;
+let doctorsLoaded  = false;  // guard: don't re-fetch if already loaded
 
 function nameHash(str) {
   let h = 0;
@@ -22,7 +18,22 @@ function getRating(name)  { return (3.8 + (nameHash(name) % 11) / 10).toFixed(1)
 function getReviews(name) { return 50 + (nameHash(name) % 300); }
 
 // ── Init ──
-function initDoctorSection() { locateAndFetch(); }
+// Called when the neurologist section becomes visible.
+// Uses guard so repeated nav clicks don't re-fetch.
+function initDoctorSection() {
+  if (doctorsLoaded) return;
+  doctorsLoaded = true;
+  locateAndFetch();
+}
+
+// ── Show & init the neurologist section (used by nav "Find Doctor" links) ──
+function showAndInitDoctorSection() {
+  const sec = document.getElementById('neurologistSection');
+  if (!sec) return;
+  sec.style.display = 'block';
+  setTimeout(() => sec.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  initDoctorSection();
+}
 
 function locateAndFetch() {
   if (navigator.geolocation) {

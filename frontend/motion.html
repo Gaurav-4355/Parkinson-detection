@@ -20,7 +20,7 @@
   <div class="nav-links">
     <a href="index.html">← Home</a>
     <a href="typing.html" style="color:var(--gold);">Try NeuroType</a>
-    <a href="#neurologistSection">Find Doctor</a>
+    <a href="#neurologistSection" onclick="event.preventDefault(); showAndInitDoctorSection();">Find Doctor</a>
   </div>
   <div class="nav-badge" style="margin-left: auto;">WEBFLEX</div>
 </nav>
@@ -634,10 +634,8 @@ function showMotionReport() {
 }
 
 function showNeurologistSection() {
-  const sec = document.getElementById('neurologistSection');
-  sec.style.display = 'block';
-  setTimeout(() => sec.scrollIntoView({ behavior:'smooth', block:'start' }), 50);
-  if (typeof initDoctorSection === 'function') initDoctorSection();
+  doctorsLoaded = false;   // allow re-init if called from report button
+  showAndInitDoctorSection();
 }
 </script>
 </body>

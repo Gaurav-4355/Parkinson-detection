@@ -41,10 +41,10 @@ def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
     if not groq_client:
         return None
     models_to_try = [
-        "groq/compound-mini",
-        "groq/compound",
-        "openai/gpt-oss-20b",
-        "llama-3.1-8b-instant"
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+        "llama3-8b-8192",
+        "gemma2-9b-it",
     ]
     for model_name in models_to_try:
         try:
