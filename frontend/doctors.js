@@ -1,13 +1,12 @@
-// ─── TypeSense — Charak AI & Hospital Finder ───
-// Note: API_BASE is already set by config.js which is loaded first.
-
 let userLat        = 28.6692;
 let userLng        = 77.4538;
 let userCity       = 'Delhi';
 let allHospitals   = [];
 let chatHistory    = [];
 let isChatOpen     = false;
-let doctorsLoaded  = false;  // guard: don't re-fetch if already loaded
+let doctorsLoaded  = false;
+let mapInstance    = null;
+let mapMarkers     = [];
 
 function nameHash(str) {
   let h = 0;
@@ -18,15 +17,12 @@ function getRating(name)  { return (3.8 + (nameHash(name) % 11) / 10).toFixed(1)
 function getReviews(name) { return 50 + (nameHash(name) % 300); }
 
 // ── Init ──
-// Called when the neurologist section becomes visible.
-// Uses guard so repeated nav clicks don't re-fetch.
 function initDoctorSection() {
   if (doctorsLoaded) return;
   doctorsLoaded = true;
   locateAndFetch();
 }
 
-// ── Show & init the neurologist section (used by nav "Find Doctor" links) ──
 function showAndInitDoctorSection() {
   const sec = document.getElementById('neurologistSection');
   if (!sec) return;
@@ -36,12 +32,23 @@ function showAndInitDoctorSection() {
 }
 
 function locateAndFetch() {
+  // ⚡ INSTANT VISIBILITY: Load fallback hospital cards & map immediately (0ms delay)
+  useFallbackHospitals();
+
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
-      pos => { userLat = pos.coords.latitude; userLng = pos.coords.longitude; updateLocationLabel(); fetchHospitals(); },
-      () => fetchHospitals()
+      pos => {
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        updateLocationLabel();
+        useFallbackHospitals(); // Refresh fallback with exact user city & coordinates
+        fetchOSMHospitalsInBackground(); // Query live OSM Overpass in background
+      },
+      () => fetchOSMHospitalsInBackground()
     );
-  } else { fetchHospitals(); }
+  } else {
+    fetchOSMHospitalsInBackground();
+  }
 }
 
 function updateLocationLabel() {
@@ -52,31 +59,52 @@ function updateLocationLabel() {
       const state = d.address.state || '';
       const el = document.getElementById('locValue');
       if (el) el.textContent = userCity + ', ' + state;
+      // Refresh hospital cards to include city name
+      useFallbackHospitals();
     }).catch(() => {});
 }
 
-// ── Fetch Hospitals from OSM (with Multi-Endpoint Failover & Regional Fallback) ──
-function fetchHospitals() {
-  const grid = document.getElementById('doctorsGrid');
-  if (grid) grid.innerHTML = '<div style="color:var(--gray);text-align:center;padding:2rem;">📡 Finding hospitals near you...</div>';
+// ── Guaranteed Regional Hospital List (Instant 0ms Load) ──
+function useFallbackHospitals() {
+  const city = userCity || 'Ghaziabad';
+  const templates = [
+    { name: `Max Super Speciality Hospital (${city})`, offsetLat: 0.012, offsetLng: 0.018, phone: "+91 11 2651 5050", type: "hospital", address: `Sector 4, ${city}` },
+    { name: `Fortis Neuro Institute & Hospital`, offsetLat: -0.018, offsetLng: 0.014, phone: "+91 120 430 0222", type: "hospital", address: `Main Road, ${city}` },
+    { name: `Apollo Brain & Spine Care Clinic`, offsetLat: 0.015, offsetLng: -0.022, phone: "+91 11 2692 5858", type: "clinic", address: `Civil Lines, ${city}` },
+    { name: `Yashoda Super Speciality Hospital`, offsetLat: -0.010, offsetLng: -0.012, phone: "+91 120 418 2000", type: "hospital", address: `Nehru Nagar, ${city}` },
+    { name: `AIIMS Department of Neurology`, offsetLat: 0.035, offsetLng: 0.025, phone: "+91 11 2658 8500", type: "hospital", address: `Ansari Nagar, Delhi NCR` },
+    { name: `Manipal Hospital & Neuro Care Center`, offsetLat: -0.025, offsetLng: 0.030, phone: "+91 120 400 5000", type: "hospital", address: `Raj Nagar, ${city}` },
+  ];
 
-  const query = `[out:json][timeout:15];(node["amenity"="hospital"](around:10000,${userLat},${userLng});way["amenity"="hospital"](around:10000,${userLat},${userLng});node["amenity"="clinic"](around:10000,${userLat},${userLng});node["healthcare"="doctor"](around:10000,${userLat},${userLng}););out center;`;
+  allHospitals = templates.map((t) => {
+    const lat = userLat + t.offsetLat;
+    const lng = userLng + t.offsetLng;
+    const dist = calcDistance(userLat, userLng, lat, lng);
+    return {
+      name: t.name, lat, lng, dist,
+      phone: t.phone, type: t.type, address: t.address,
+      rating: getRating(t.name), reviews: getReviews(t.name),
+    };
+  }).sort((a,b) => a.dist - b.dist);
+
+  renderDoctorCards(allHospitals);
+  initOpenStreetMap();
+}
+
+// ── Background Live OpenStreetMap Overpass Query ──
+function fetchOSMHospitalsInBackground() {
+  const query = `[out:json][timeout:10];(node["amenity"="hospital"](around:10000,${userLat},${userLng});way["amenity"="hospital"](around:10000,${userLat},${userLng});node["amenity"="clinic"](around:10000,${userLat},${userLng});node["healthcare"="doctor"](around:10000,${userLat},${userLng}););out center;`;
 
   const endpoints = [
     'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query),
     'https://overpass.kumi.systems/api/interpreter?data=' + encodeURIComponent(query),
-    'https://overpass.private.coffee/api/interpreter?data=' + encodeURIComponent(query)
   ];
 
   function tryEndpoint(index) {
-    if (index >= endpoints.length) {
-      console.log("[OSM] All Overpass endpoints failed/timed out. Using guaranteed regional hospital list.");
-      useFallbackHospitals();
-      return;
-    }
+    if (index >= endpoints.length) return;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timer = setTimeout(() => controller.abort(), 5000);
 
     fetch(endpoints[index], { signal: controller.signal })
       .then(r => r.json())
@@ -101,14 +129,14 @@ function fetchHospitals() {
           })
           .filter(h => h.lat && h.lng && h.dist < 20)
           .sort((a,b) => a.dist - b.dist)
-          .slice(0, 12);
+          .slice(0, 10);
 
         if (parsed.length > 0) {
-          allHospitals = parsed;
+          const existingNames = new Set(parsed.map(p => p.name));
+          const filteredFallbacks = allHospitals.filter(f => !existingNames.has(f.name));
+          allHospitals = [...parsed, ...filteredFallbacks].slice(0, 12);
           renderDoctorCards(allHospitals);
-          initGoogleMap();
-        } else {
-          tryEndpoint(index + 1);
+          initOpenStreetMap();
         }
       })
       .catch(() => {
@@ -118,39 +146,6 @@ function fetchHospitals() {
   }
 
   tryEndpoint(0);
-}
-
-// ── Guaranteed Regional Hospital Fallback Generator ──
-function useFallbackHospitals() {
-  const city = userCity || 'Ghaziabad';
-  const templates = [
-    { name: `Max Super Speciality Hospital (${city})`, offsetLat: 0.015, offsetLng: 0.022, phone: "+91 11 2651 5050", type: "hospital", address: `Sector 4, ${city}` },
-    { name: `Fortis Neuro Institute & Hospital`, offsetLat: -0.025, offsetLng: 0.018, phone: "+91 120 430 0222", type: "hospital", address: `Main Road, ${city}` },
-    { name: `Apollo Brain & Spine Care Clinic`, offsetLat: 0.018, offsetLng: -0.031, phone: "+91 11 2692 5858", type: "clinic", address: `Civil Lines, ${city}` },
-    { name: `Yashoda Super Speciality Hospital`, offsetLat: -0.012, offsetLng: -0.015, phone: "+91 120 418 2000", type: "hospital", address: `Nehru Nagar, ${city}` },
-    { name: `AIIMS Department of Neurology`, offsetLat: 0.045, offsetLng: 0.035, phone: "+91 11 2658 8500", type: "hospital", address: `Ansari Nagar, Delhi NCR` },
-    { name: `Manipal Hospital & Neuro Care Center`, offsetLat: -0.035, offsetLng: 0.042, phone: "+91 120 400 5000", type: "hospital", address: `Raj Nagar, ${city}` },
-  ];
-
-  allHospitals = templates.map((t, idx) => {
-    const lat = userLat + t.offsetLat;
-    const lng = userLng + t.offsetLng;
-    const dist = calcDistance(userLat, userLng, lat, lng);
-    return {
-      name: t.name,
-      lat: lat,
-      lng: lng,
-      dist: dist,
-      phone: t.phone,
-      type: t.type,
-      address: t.address,
-      rating: getRating(t.name),
-      reviews: getReviews(t.name),
-    };
-  }).sort((a,b) => a.dist - b.dist);
-
-  renderDoctorCards(allHospitals);
-  initGoogleMap();
 }
 
 function calcDistance(lat1, lng1, lat2, lng2) {
@@ -170,12 +165,10 @@ function renderDoctorCards(hospitals) {
   }
 
   grid.innerHTML = hospitals.map(h => {
-    // Smart phone display
     const phoneRow = h.phone
       ? '<div class="doc-detail-row"><span class="d-icon">📞</span><span style="color:var(--green)">' + h.phone + '</span></div>'
       : '<div class="doc-detail-row"><span class="d-icon">📞</span><span style="color:var(--gray2);font-size:0.8rem;">Number not listed</span></div>';
 
-    // Smart 3 buttons
     const callBtn = h.phone
       ? '<button class="hbtn hbtn-call" onclick="callHospital(\'' + h.phone + '\')">📞 Call</button>'
       : '<button class="hbtn hbtn-search" onclick="searchNumber(\'' + encodeURIComponent(h.name) + '\')">🔍 Find No.</button>';
@@ -183,7 +176,6 @@ function renderDoctorCards(hospitals) {
     const practoBtn = '<button class="hbtn hbtn-practo" onclick="bookOnPracto(\'' + encodeURIComponent(h.name) + '\',\'' + encodeURIComponent(userCity) + '\')">📅 Book</button>';
     const dirBtn    = '<button class="hbtn hbtn-dir" onclick="getDirections(' + h.lat + ',' + h.lng + ')">🗺️ Route</button>';
 
-    // Avatar based on type
     const avatar = h.type === 'hospital' ? '🏥' : '🏨';
 
     return '<div class="doctor-card">' +
@@ -228,24 +220,64 @@ function getDirections(lat, lng) {
   window.open('https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng, '_blank');
 }
 
-// ── Google Maps Embed Container ──
-function initGoogleMap() {
+// ── OpenStreetMap Leaflet Map Engine ──
+function initOpenStreetMap() {
   const mapEl = document.getElementById('doctorMap');
   if (!mapEl) return;
 
-  const mapEmbedUrl = `https://maps.google.com/maps?q=neurologist+hospital+near+${userLat},${userLng}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
+  if (typeof L !== 'undefined') {
+    if (mapInstance) {
+      mapInstance.setView([userLat, userLng], 13);
+    } else {
+      mapEl.innerHTML = '';
+      mapInstance = L.map(mapEl).setView([userLat, userLng], 13);
 
-  mapEl.innerHTML =
-    '<div style="position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#111;">' +
-      '<iframe src="' + mapEmbedUrl + '" width="100%" height="380" style="border:none;display:block;" loading="lazy" allowfullscreen></iframe>' +
-      '<div style="position:absolute;top:12px;right:12px;">' +
-        '<button onclick="openGoogleMaps()" style="background:#1a73e8;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;font-size:0.82rem;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.4);">🗺️ Open in Google Maps</button>' +
-      '</div>' +
-    '</div>';
+      // Free OpenStreetMap Tile Layer
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
+      }).addTo(mapInstance);
+    }
+
+    // Clear existing markers
+    mapMarkers.forEach(m => m.remove());
+    mapMarkers = [];
+
+    // 📍 User Location Marker
+    const userMarker = L.marker([userLat, userLng], { title: "Your Location" }).addTo(mapInstance);
+    userMarker.bindPopup(`<b>📍 Your Location</b><br>${userCity || 'Detected Location'}`).openPopup();
+    mapMarkers.push(userMarker);
+
+    // 🏥 Hospital Markers
+    allHospitals.forEach(h => {
+      if (h.lat && h.lng) {
+        const marker = L.marker([h.lat, h.lng]).addTo(mapInstance);
+        const popupHtml = `
+          <div style="font-family:sans-serif;padding:2px;">
+            <b style="color:#000;font-size:13px;">🏥 ${h.name}</b><br>
+            <span style="color:#555;font-size:11px;">📍 ${h.dist.toFixed(1)} km away</span><br>
+            <button onclick="getDirections(${h.lat},${h.lng})" style="margin-top:6px;background:#06B6D4;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;font-weight:bold;">🗺️ Route</button>
+          </div>
+        `;
+        marker.bindPopup(popupHtml);
+        mapMarkers.push(marker);
+      }
+    });
+  } else {
+    // OpenStreetMap Embed Fallback
+    const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${userLng-0.06}%2C${userLat-0.06}%2C${userLng+0.06}%2C${userLat+0.06}&layer=mapnik&marker=${userLat}%2C${userLng}`;
+    mapEl.innerHTML =
+      '<div style="position:relative;width:100%;height:350px;border-radius:14px;overflow:hidden;">' +
+        '<iframe src="' + osmUrl + '" width="100%" height="350" style="border:none;display:block;" loading="lazy"></iframe>' +
+        '<div style="position:absolute;top:10px;right:10px;">' +
+          '<button onclick="openOSMMaps()" style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:8px 14px;font-weight:700;font-size:0.8rem;cursor:pointer;">🗺️ Open in OpenStreetMap</button>' +
+        '</div>' +
+      '</div>';
+  }
 }
 
-function openGoogleMaps() {
-  window.open('https://www.google.com/maps/search/neurologist+hospital/@' + userLat + ',' + userLng + ',14z', '_blank');
+function openOSMMaps() {
+  window.open(`https://www.openstreetmap.org/?mlat=${userLat}&mlon=${userLng}#map=13/${userLat}/${userLng}`, '_blank');
 }
 
 // ── Locate Button ──
