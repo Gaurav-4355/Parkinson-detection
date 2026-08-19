@@ -288,11 +288,13 @@ function locateUser() {
     navigator.geolocation.getCurrentPosition(
       pos => {
         userLat = pos.coords.latitude; userLng = pos.coords.longitude;
-        updateLocationLabel(); fetchHospitals();
+        updateLocationLabel(); locateAndFetch();
         if (btn) { btn.textContent = '✅ Located!'; setTimeout(() => { btn.textContent = '📍 Update Location'; btn.disabled = false; }, 2000); }
       },
-      () => { if (btn) { btn.textContent = '📍 Use My Location'; btn.disabled = false; } }
+      () => { locateAndFetch(); if (btn) { btn.textContent = '📍 Use My Location'; btn.disabled = false; } }
     );
+  } else {
+    locateAndFetch();
   }
 }
 
@@ -368,6 +370,9 @@ async function sendChatMessage() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Pre-load hospitals & map as soon as DOM is ready so user NEVER waits
+  locateAndFetch();
+
   const input = document.getElementById('chatInput');
   if (input) {
     input.addEventListener('keydown', e => {

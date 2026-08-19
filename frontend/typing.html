@@ -179,18 +179,22 @@
 <footer>TYPESENSE · AI-POWERED · MIT NeuroQWERTY · WEBFLEX · NEUROTYPE</footer>
 
 <script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(registrations => {
+    for (let reg of registrations) { reg.update(); }
+  });
+}
 function showNeurologistSection() {
-  doctorsLoaded = false;   // allow re-init if called from result button
+  doctorsLoaded = false;
   showAndInitDoctorSection();
 }
 function locateUser() {
   if (typeof locateAndFetch === 'function') locateAndFetch();
 }
-// resetTypingTest is fully defined in script.js — no wrapper needed here
 </script>
-<script src="config.js"></script>
-<script src="script.js"></script>
-<script src="tests.js"></script>
-<script src="doctors.js"></script>
+<script src="config.js?v=15"></script>
+<script src="script.js?v=15"></script>
+<script src="tests.js?v=15"></script>
+<script src="doctors.js?v=15"></script>
 </body>
 </html>
