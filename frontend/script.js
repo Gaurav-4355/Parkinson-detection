@@ -180,6 +180,7 @@ async function analyzeTyping() {
 
   lastResult  = result;
   lastPayload = payload;
+  window.lastTestResult = { ...result, ...payload };
   displayResults(result);
   getAIExplanation(result, payload);
 }
