@@ -156,8 +156,10 @@
       📊 PhysioNet Dataset ↗
     </a>
   </div>
-  <div class="nav-badge" id="homeUserBadge" onclick="handleAuthBadgeClick()" style="cursor:pointer;">
-    👤 Sign In
+  <div id="homeUserBadgeWrap" style="margin-left:auto; display:flex; align-items:center;">
+    <div class="nav-badge" id="homeUserBadge" onclick="handleAuthBadgeClick()" style="cursor:pointer;">
+      👤 Sign In
+    </div>
   </div>
 </nav>
 
@@ -297,15 +299,40 @@ function showToast(message, type = 'success', duration = 3500) {
   }, duration);
 }
 
+function renderHomeUserUI() {
+  const badgeWrap = document.getElementById('homeUserBadgeWrap') || document.getElementById('homeUserBadge')?.parentElement;
+  if (!badgeWrap) return;
+  if (currentHomeUser && currentHomeUser.email) {
+    const initial = (currentHomeUser.name || 'P').charAt(0).toUpperCase();
+    badgeWrap.innerHTML = `
+      <div class="nav-user-container">
+        <div class="nav-user-avatar">${initial}</div>
+        <span class="nav-user-name" title="${currentHomeUser.name}">${currentHomeUser.name}</span>
+        <button class="nav-signout-btn" onclick="signOutHomeUser()" title="Sign out of account">Sign Out</button>
+      </div>
+    `;
+  } else {
+    badgeWrap.innerHTML = `
+      <div class="nav-badge" id="homeUserBadge" onclick="openAuthModal()" style="cursor:pointer;">
+        👤 Sign In
+      </div>
+    `;
+  }
+}
+
+function signOutHomeUser() {
+  sessionStorage.removeItem('typesense_auth_user');
+  currentHomeUser = null;
+  renderHomeUserUI();
+  showToast('Signed out successfully.', 'info');
+}
+
 function checkCurrentAuth() {
   const saved = sessionStorage.getItem('typesense_auth_user');
   if (saved) {
     try {
       currentHomeUser = JSON.parse(saved);
-      const badge = document.getElementById('homeUserBadge');
-      if (badge && currentHomeUser && currentHomeUser.name) {
-        badge.innerHTML = `👤 ${currentHomeUser.name}`;
-      }
+      renderHomeUserUI();
     } catch(e) {}
   }
 }
@@ -315,19 +342,6 @@ function handleTakeTestClick(e) {
   if (currentHomeUser && currentHomeUser.email) {
     smoothTo('screeningSection');
     showToast(`Welcome ${currentHomeUser.name}! Please choose your test option.`, 'info');
-  } else {
-    openAuthModal();
-  }
-}
-
-function handleAuthBadgeClick() {
-  if (currentHomeUser && currentHomeUser.email) {
-    if (confirm(`Signed in as ${currentHomeUser.name} (${currentHomeUser.email}). Do you want to sign out?`)) {
-      sessionStorage.removeItem('typesense_auth_user');
-      currentHomeUser = null;
-      document.getElementById('homeUserBadge').innerHTML = `👤 Sign In`;
-      showToast('Signed out successfully.', 'info');
-    }
   } else {
     openAuthModal();
   }
@@ -422,7 +436,7 @@ async function completeGooglePopupAuth() {
     if (data.user) {
       currentHomeUser = data.user;
       sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
-      document.getElementById('homeUserBadge').innerHTML = `👤 ${currentHomeUser.name}`;
+      renderHomeUserUI();
       closeAuthModal();
       smoothTo('screeningSection');
       showToast(`Signed in as ${currentHomeUser.name}! Please choose your screening test.`, 'success');
@@ -471,7 +485,7 @@ async function submitClinicalProfile() {
     if (data.user) {
       currentHomeUser = data.user;
       sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
-      document.getElementById('homeUserBadge').innerHTML = `👤 ${currentHomeUser.name}`;
+      renderHomeUserUI();
       closeAuthModal();
       smoothTo('screeningSection');
       showToast(`Welcome ${currentHomeUser.name}! Select your test option below.`, 'success');
@@ -481,7 +495,7 @@ async function submitClinicalProfile() {
 
   currentHomeUser = { id: 'usr_' + btoa(payload.email).substring(0, 8), ...payload };
   sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
-  document.getElementById('homeUserBadge').innerHTML = `👤 ${currentHomeUser.name}`;
+  renderHomeUserUI();
   closeAuthModal();
   smoothTo('screeningSection');
   showToast(`Welcome ${currentHomeUser.name}! Select your test option below.`, 'success');
@@ -504,7 +518,7 @@ async function submitLogin() {
     if (data.user) {
       currentHomeUser = data.user;
       sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
-      document.getElementById('homeUserBadge').innerHTML = `👤 ${currentHomeUser.name}`;
+      renderHomeUserUI();
       closeAuthModal();
       smoothTo('screeningSection');
       showToast(`Welcome back, ${currentHomeUser.name}! Choose your test option.`, 'success');

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="doctors.css"/>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
   <!-- MediaPipe Hands for WebCam Finger Tracking -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
@@ -41,6 +42,23 @@
   </div>
 </div>
 
+<!-- ═══════════ EDIT NAME MODAL ═══════════ -->
+<div id="editNameModal" class="modal-overlay" style="display:none;">
+  <div class="auth-modal" style="max-width:400px; animation:toastSlideIn 0.3s ease;">
+    <div style="font-size:2rem;margin-bottom:0.4rem;">👤</div>
+    <div class="auth-title">Update Patient Name</div>
+    <div class="auth-sub" style="margin-bottom:1rem;">Ensure your correct full name is printed on reports and clinical records.</div>
+    <div class="form-group" style="text-align:left;">
+      <label class="form-label">Full Patient Name</label>
+      <input type="text" id="editNameInput" class="form-input" placeholder="e.g. Gaurav Sharma"/>
+    </div>
+    <div style="display:flex;gap:0.8rem;margin-top:1.2rem;">
+      <button class="guest-btn" style="flex:1;" onclick="closeEditNameModal()">Cancel</button>
+      <button class="guest-btn" style="flex:2;background:linear-gradient(135deg,var(--gold),#B8860B);color:#000;font-weight:700;border:none;" onclick="saveUpdatedName()">Save Name →</button>
+    </div>
+  </div>
+</div>
+
 <!-- ═══════════ NAV ═══════════ -->
 <nav>
   <div class="logo-wrap">
@@ -52,8 +70,10 @@
     <a href="typing.html" style="color:var(--gold);">⌨️ Switch to NeuroType (Typing)</a>
     <a href="#neurologistSection" onclick="event.preventDefault(); showAndInitDoctorSection();">Find Neurologist</a>
   </div>
-  <div class="nav-badge" id="patientBadge" style="margin-left: auto; background:rgba(6,182,212,0.15); color:var(--teal); border:1px solid rgba(6,182,212,0.3);">
-    👤 Patient Mode
+  <div id="patientBadgeWrap" style="margin-left: auto; display:flex; align-items:center;">
+    <div class="nav-badge" id="patientBadge" style="background:rgba(6,182,212,0.15); color:var(--teal); border:1px solid rgba(6,182,212,0.3);">
+      👤 Patient Mode
+    </div>
   </div>
 </nav>
 
@@ -159,8 +179,8 @@
 </section>
 
 <!-- ═══════════ STEP 2: LIVE FINGER TAPPING EXERCISE (LOCKED INITIALLY) ═══════════ -->
-<section class="section" id="sectionHand" style="opacity:0.4; pointer-events:none;">
-  <div class="section-label" style="color:var(--gold);" id="handSectionLabel">🔒 STEP 2 of 3 — Finger Tapping Exercise (Locked)</div>
+<section class="section" id="sectionHand" style="display:none;">
+  <div class="section-label" style="color:var(--gold);" id="handSectionLabel">🖐️ STEP 2 of 3 — Finger Tapping Exercise (Active)</div>
   <h3 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:0.5rem;">
     Live WebCam <span style="color:var(--gold)">Finger Tapping Exercise</span>
   </h3>
@@ -224,8 +244,8 @@
 </section>
 
 <!-- ═══════════ STEP 3: VOICE TEST (LOCKED INITIALLY) ═══════════ -->
-<section class="section" id="sectionVoice" style="opacity:0.4; pointer-events:none;">
-  <div class="section-label" style="color:var(--green);" id="voiceSectionLabel">🔒 STEP 3 of 3 — Voice Phonation (Locked)</div>
+<section class="section" id="sectionVoice" style="display:none;">
+  <div class="section-label" style="color:var(--green);" id="voiceSectionLabel">🎙️ STEP 3 of 3 — Voice Phonation (Active)</div>
   <h3 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:0.5rem;">
     Voice <span style="color:var(--green)">Tremor &amp; Stability Check</span>
   </h3>
@@ -311,6 +331,67 @@
       </div>
     </div>
 
+    <!-- DETAILED SESSION MODALITY CHARTS -->
+    <div class="analytics-grid">
+      <!-- 1. Spiral Tracing Velocity & Deviation Chart -->
+      <div class="analytics-card">
+        <div class="analytics-card-title">
+          <span>🌀</span> Spiral Tracing Velocity &amp; Tremor Error
+        </div>
+        <div class="analytics-card-sub">
+          Kinetic drawing velocity (px/s) and radial deviation along the golden Archimedean spiral.
+        </div>
+        <div class="chart-wrap">
+          <canvas id="motionSpiralChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 2. Finger Tapping Cadence & Decay Chart -->
+      <div class="analytics-card">
+        <div class="analytics-card-title">
+          <span>🖐️</span> MDS-UPDRS Finger Tap Cadence &amp; Decay
+        </div>
+        <div class="analytics-card-sub">
+          Inter-tap intervals (ms) and progressive motor amplitude decay over 10 seconds.
+        </div>
+        <div class="chart-wrap">
+          <canvas id="motionHandChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 3. Voice Acoustic Stability Chart -->
+      <div class="analytics-card" style="grid-column: 1 / -1;">
+        <div class="analytics-card-title">
+          <span>🎙️</span> Voice Acoustic Phonation Stability &amp; Amplitude Envelope
+        </div>
+        <div class="analytics-card-sub">
+          Sustained phonation stability, pitch jitter, and amplitude shimmer envelope across 5 seconds.
+        </div>
+        <div class="chart-wrap" style="height:200px;">
+          <canvas id="motionVoiceChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8-SESSION LONGITUDINAL PROGRESSION BOX -->
+    <div class="longitudinal-box" id="motionLongitudinalBox" style="margin-top:2rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;color:var(--gold);">
+          📅 8-Session Longitudinal Tracking
+        </div>
+        <span class="session-badge-pill" id="motionLongitudinalProgressPill">1 / 8 Recorded</span>
+      </div>
+      
+      <div class="session-timeline" id="motionTimelineNodes"></div>
+
+      <div style="margin-top:1.5rem;">
+        <div class="chart-title">MULTI-SESSION STABILITY TREND</div>
+        <div style="height:200px;position:relative;">
+          <canvas id="motionLongitudinalChart"></canvas>
+        </div>
+      </div>
+    </div>
+
     <!-- CHARAK AI REPORT -->
     <div style="margin-top:2rem; background:rgba(255,255,255,0.02); border:1px solid rgba(212,168,67,0.3); border-radius:16px; padding:1.5rem;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.8rem;">
@@ -351,7 +432,7 @@
   <div class="section-label" style="color:var(--teal);">🏥 Nearby Specialists</div>
   <h2>Verified <span style="color:var(--teal)">Neurologists &amp; Hospitals</span></h2>
   <div id="doctorMap" style="height:360px; border-radius:16px; margin:1.5rem 0; border:1px solid var(--border);"></div>
-  <div id="doctorList" class="doctor-grid"></div>
+  <div class="doctors-grid" id="doctorsGrid"><div style="color:var(--gray);text-align:center;padding:2rem;">Loading hospitals...</div></div>
 </section>
 
 <footer>

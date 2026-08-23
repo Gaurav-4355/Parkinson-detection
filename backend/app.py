@@ -7,7 +7,8 @@ from dotenv import load_dotenv
 from model    import predict_risk, load_model
 from database import (
     create_tables, save_session, get_session_count,
-    get_or_create_user, get_user_sessions, seed_demo_account
+    get_or_create_user, get_user_sessions, seed_demo_account,
+    update_user_profile
 )
 
 load_dotenv()
@@ -47,6 +48,9 @@ def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
         return None
     models_to_try = [
         "llama-3.3-70b-versatile",
+        "llama3-70b-8192",
+        "llama3-8b-8192",
+        "mixtral-8x7b-32768",
         "llama-3.1-70b-versatile",
         "llama-3.1-8b-instant",
         "gemma2-9b-it"
@@ -130,6 +134,36 @@ def user_history():
         "sessions": sessions,
         "total_sessions": len(sessions)
     })
+
+@app.route('/user/update-profile', methods=['POST', 'OPTIONS'])
+def user_update_profile():
+    if request.method == 'OPTIONS':
+        return '', 204
+    try:
+        data = request.get_json() or {}
+        user_id = data.get('user_id')
+        name = data.get('name')
+        age_group = data.get('age_group')
+        typing_exp = data.get('typing_exp')
+        profession = data.get('profession')
+
+        if not user_id:
+            return jsonify({"error": "Missing user_id"}), 400
+
+        user = update_user_profile(
+            user_id=user_id, name=name, age_group=age_group,
+            typing_exp=typing_exp, profession=profession
+        )
+        if not user:
+            return jsonify({"error": "User not found"}), 404
+
+        return jsonify({
+            "status": "success",
+            "user": user
+        })
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
 
 # ── ANALYZE TYPING ──
 @app.route('/analyze', methods=['POST', 'OPTIONS'])
@@ -508,33 +542,79 @@ def ai_explain_multimodal():
         hand_info = breakdown.get('hand', {}).get('details', 'N/A')
         typing_info = breakdown.get('typing', {}).get('details', 'N/A')
 
-        prompt = f"""You are Charak AI, a clinical neurology screening intelligence specializing in multi-modal movement disorder evaluation.
-Generate an in-depth, structured clinical summary for {patient_name} based on the following multi-modal screening results:
+        prompt = f"""You are Charak AI, an advanced clinical neurology screening intelligence specializing in multi-modal movement disorder evaluation.
+Generate a comprehensive, structured clinical neurology report for patient {patient_name} based on the following multi-modal screening results:
 
 - Overall Composite Neurological Risk Score: {composite_score}/100
-- Multi-Modal Verdict: {verdict}
-- 1. Archimedean Spiral Test (Kinetic Tremor & Micrographia): {spiral_info}
-- 2. Voice Acoustic Phonation (Acoustic Dysphonia & Jitter): {voice_info}
-- 3. MDS-UPDRS Task 3.4 Live Finger Tapping (Bradykinesia & Hypokinesia Amplitude Decay): {hand_info}
-- 4. Keystroke Rhythm Dynamics: {typing_info}
+- Multi-Modal Clinical Classification: {verdict}
+- 1. Keystroke Rhythm Dynamics: {typing_info}
+- 2. Archimedean Spiral Drawing Test (Kinetic Tremor & Micrographia): {spiral_info}
+- 3. MDS-UPDRS Task 3.4 Live Finger Tapping (Bradykinesia & Amplitude Decay): {hand_info}
+- 4. Voice Acoustic Phonation (Acoustic Dysphonia, Pitch Jitter & Shimmer): {voice_info}
 
-Language requirement: {language} (if 'hindi', write in formal Hindi script; if 'hinglish', friendly conversational Hinglish; if 'english', clear clinical English).
+Language requirement: {language} (if 'hindi', formal Hindi script; if 'hinglish', friendly conversational Hinglish; if 'english', clear clinical English).
 
-Provide a structured report addressing:
-1. **🌀 Spiral & Fine Motor Analysis**: Explanation of kinetic tremor, smooth velocity, and drawing deviation.
-2. **🎙️ Voice Acoustic Stability**: Assessment of vocal cord vibration stability and jitter/shimmer.
-3. **🖐️ MDS-UPDRS Finger Tapping (Bradykinesia)**: Analysis of tapping cadence, rhythm continuity, and amplitude fatigue decay.
-4. **🩺 Clinical Synthesis & Action Plan**: Final conclusion and recommendations for {patient_name} and their neurologist."""
+Structure the clinical summary strictly into the following 4 sections:
+1. **🔬 What This Test Screens & How It Works**: Explain in simple terms that TypeSense captures sub-second motor rhythms, fine finger coordination, and motor timing, which are governed by dopamine circuits in the basal ganglia.
+2. **📊 Overall Triangulated Score & Clinical Baseline**: Detail the composite score of {composite_score}/100 and explain what the '{verdict}' classification indicates.
+3. **🧬 Modality-by-Modality Deep Dive**:
+   - **Typing Rhythm Dynamics**: Hold duration (ms), flight latency gap (ms), and motor rhythm consistency.
+   - **Archimedean Spiral Drawing**: Kinetic tremor index, drawing velocity (px/s), and line smoothness.
+   - **MDS-UPDRS Finger Tapping**: Bradykinesia score, tapping cadence (Hz), and fatigue decay.
+   - **Voice Acoustic Phonation** (if present): Sustained vocal cord stability and pitch jitter.
+4. **🩺 Longitudinal Health Plan & Neurologist Guidance**: Actionable advice for {patient_name}, tracking progress across 8 sessions, and key points to discuss with a neurologist."""
 
-        explanation = generate_groq_completion([{"role": "user", "content": prompt}], max_tokens=550)
+        explanation = generate_groq_completion([{"role": "user", "content": prompt}], max_tokens=700)
 
         if not explanation:
             if language == 'hindi':
-                explanation = f"**न्यूरोमोशन मल्टी-मोडल क्लिनिकल रिपोर्ट:**\n\n• **समग्र स्थिति:** {verdict} (स्कोर: {composite_score}/100)\n• **स्पाइरल टेस्ट:** {spiral_info}\n• **वॉयस एनालिसिस:** {voice_info}\n• **फिंगर टैपिंग:** {hand_info}\n• **निष्कर्ष:** मल्टी-मोडल स्क्रीनिंग परीक्षण पूर्ण हुए। विस्तृत मूल्यांकन के लिए यह रिपोर्ट न्यूरोलॉजिस्ट से साझा करें।"
+                explanation = f"""**1. 🔬 यह परीक्षण क्या है और कैसे काम करता है:**
+TypeSense आपके सब-सेकंड मोटर रिदम, उंगलियों के सूक्ष्म समन्वय और गति का मूल्यांकन करता है, जो मस्तिष्क के डोपामाइन मोटर पाथवे द्वारा नियंत्रित होते हैं।
+
+**2. 📊 समग्र स्कोर और नैदानिक स्थिति:**
+• **समग्र मोटर जोखिम स्कोर:** {composite_score}/100
+• **नैदानिक स्थिति:** {verdict}
+
+**3. 🧬 प्रत्येक व्यायाम का विस्तृत विश्लेषण:**
+• **कीस्ट्रोक रिदम (Typing):** {typing_info} — की होल्ड टाइम और फ्लाइट गैप का विश्लेषण।
+• **स्पाइरल ड्रॉइंग (Spiral Drawing):** {spiral_info} — काइनेटिक ट्रेमर और ड्राइंग स्थिरता।
+• **फिंगर टैपिंग (MDS-UPDRS 3.4):** {hand_info} — ब्रेडीकाइनेसिया और 10-सेकंड गति निरंतरता।
+• **वॉयस एनालिसिस (Voice):** {voice_info} — वोकल कॉर्ड स्थिरता और ध्वनिक जिटर।
+
+**4. 🩺 नैदानिक मार्गदर्शन एवं डॉक्टर परामर्श:**
+यह एक प्रारंभिक स्क्रीनिंग टूल है। यदि आवश्यक हो तो विस्तृत न्यूरोलॉजिकल मूल्यांकन के लिए अपने नजदीकी न्यूरोलॉजिस्ट से परामर्श लें और 8-सप्ताह के अनुदैर्ध्य ट्रैकिंग को जारी रखें।"""
             elif language == 'hinglish':
-                explanation = f"**NeuroMotion Multi-Modal Clinical Report:**\n\n• **Overall Verdict:** {verdict} (Score: {composite_score}/100)\n• **Spiral Tremor:** {spiral_info}\n• **Voice Phonation:** {voice_info}\n• **MDS-UPDRS Finger Tapping:** {hand_info}\n• **Next Steps:** Screening complete across all motor modalities. Share these quantified metrics with your doctor for comprehensive neurological review."
+                explanation = f"""**1. 🔬 What This Test Screens & How It Works:**
+TypeSense aapke sub-second motor movements, finger hold duration, aur rhythmic coordination ko screen karta hai jo basal ganglia ke dopamine motor circuits se control hoti hain.
+
+**2. 📊 Overall Score & Clinical Baseline:**
+• **Composite Motor Risk Score:** {composite_score}/100
+• **Clinical Classification:** {verdict}
+
+**3. 🧬 Modality-by-Modality Deep Dive:**
+• **Keystroke Rhythm Dynamics:** {typing_info} — Hold time & flight gap analysis.
+• **Spiral Drawing Tremor:** {spiral_info} — Kinetic tremor and drawing smoothness.
+• **MDS-UPDRS Finger Tapping:** {hand_info} — Bradykinesia cadence and amplitude fatigue decay.
+• **Voice Acoustic Phonation:** {voice_info} — Vocal cord vibration stability.
+
+**4. 🩺 Longitudinal Guidance & Specialist Advice:**
+Continue weekly re-tests across the 8-session program. Share this detailed objective report with a verified neurologist for clinical confirmation."""
             else:
-                explanation = f"**NeuroMotion Multi-Modal Clinical Screening Report:**\n\n• **Overall Verdict:** {verdict} (Composite Risk Score: {composite_score}/100)\n• **Archimedean Spiral:** {spiral_info}\n• **Voice Acoustic Phonation:** {voice_info}\n• **MDS-UPDRS Finger Tapping:** {hand_info}\n• **Clinical Guidance:** Multi-biomarker triangulation provides comprehensive motor evaluation. Present this report to a neurologist for definitive clinical examination."
+                explanation = f"""**1. 🔬 What This Screening Test Evaluates:**
+TypeSense monitors sub-second motor timing, fine motor kinematics, and rhythmic coordination. These subtle sub-conscious reflexes are regulated by dopamine motor pathways in the brain's basal ganglia.
+
+**2. 📊 Overall Triangulated Score & Clinical Baseline:**
+• **Composite Neurological Risk Score:** {composite_score}/100
+• **Clinical Classification:** {verdict}
+
+**3. 🧬 Modality-by-Modality Clinical Analysis:**
+• **Keystroke Dynamics (Typing):** {typing_info} — Analyzes key hold duration and transition flight gaps.
+• **Archimedean Spiral Tracing:** {spiral_info} — Evaluates kinetic tremor and smooth drawing trajectory.
+• **MDS-UPDRS Live Finger Tapping:** {hand_info} — Measures bradykinesia index, cadence, and fatigue decay over 10 seconds.
+• **Voice Acoustic Phonation:** {voice_info} — Quantifies sustained acoustic stability and pitch jitter.
+
+**4. 🩺 Clinical Next Steps & Neurologist Follow-Up:**
+Objective multi-modal digital biomarkers provide valuable trend data. Maintain your weekly 8-session monitoring schedule and share these quantified metrics with your consulting neurologist."""
 
         return jsonify({"explanation": explanation}), 200
     except Exception as e:

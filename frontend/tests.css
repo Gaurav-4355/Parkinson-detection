@@ -566,8 +566,10 @@
 }
 
 .composite-score-circle {
-  width: 140px;
-  height: 140px;
+  width: 145px;
+  height: 145px;
+  min-width: 145px;
+  min-height: 145px;
   border-radius: 50%;
   border: 5px solid var(--gold);
   display: flex;
@@ -577,22 +579,30 @@
   flex-shrink: 0;
   box-shadow: 0 0 30px rgba(212, 168, 67, 0.25);
   background: rgba(212, 168, 67, 0.05);
+  text-align: center;
+  overflow: hidden;
+  padding: 0.5rem;
 }
 
 .composite-score-val {
-  font-family: 'Syne', sans-serif;
-  font-size: 2.6rem;
+  font-family: 'DM Sans', 'Syne', sans-serif;
+  font-size: 2.1rem;
   font-weight: 800;
   line-height: 1;
+  letter-spacing: -0.5px;
   color: var(--gold);
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .composite-score-lbl {
   font-size: 0.65rem;
   font-family: 'Space Mono', monospace;
   color: var(--gray);
-  margin-top: 0.3rem;
+  margin-top: 0.35rem;
   text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .verdict-tag {
@@ -732,4 +742,76 @@
   .tp-header { padding: 0.8rem 1rem; gap: 0.8rem; }
   .tp-back { padding: 0.4rem 0.8rem; font-size: 0.75rem; }
 }
+
+/* ══════════════════════════════════
+   PROMPT SWITCHER & ANALYTICS CHARTS
+══════════════════════════════════ */
+.prompt-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.prompt-switch-btn {
+  background: rgba(212, 168, 67, 0.12);
+  border: 1px solid rgba(212, 168, 67, 0.35);
+  color: var(--gold);
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.2s ease;
+}
+
+.prompt-switch-btn:hover {
+  background: rgba(212, 168, 67, 0.25);
+  transform: translateY(-1px);
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.2rem;
+  margin-top: 1.5rem;
+}
+
+.analytics-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.2rem;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.analytics-card-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--white);
+  margin-bottom: 0.3rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.analytics-card-sub {
+  font-size: 0.75rem;
+  color: var(--gray);
+  margin-bottom: 1rem;
+}
+
+.chart-wrap {
+  position: relative;
+  height: 200px;
+  width: 100%;
+}
+
 

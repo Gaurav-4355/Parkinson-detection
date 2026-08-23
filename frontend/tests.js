@@ -50,14 +50,71 @@ document.addEventListener('DOMContentLoaded', () => {
   if (saved) {
     try {
       currentPatient = JSON.parse(saved);
-      const badge = document.getElementById('patientBadge');
-      if (badge && currentPatient.name) {
-        badge.innerHTML = `👤 ${currentPatient.name}`;
+      const badgeWrap = document.getElementById('patientBadgeWrap') || document.getElementById('patientBadge')?.parentElement;
+      if (badgeWrap && currentPatient.name) {
+        const initial = currentPatient.name.charAt(0).toUpperCase();
+        badgeWrap.innerHTML = `
+          <div class="nav-user-container">
+            <div class="nav-user-avatar" style="background:linear-gradient(135deg,var(--teal),#0891B2);">${initial}</div>
+            <span class="nav-user-name" title="${currentPatient.name}">${currentPatient.name}</span>
+            <button class="nav-signout-btn" onclick="signOutUser()" title="Sign out of account">Sign Out</button>
+          </div>
+        `;
       }
     } catch(e) {}
   }
   initSpiralCanvas();
 });
+
+function signOutUser() {
+  sessionStorage.removeItem('typesense_auth_user');
+  window.location.href = 'index.html';
+}
+
+function openEditNameModal() {
+  const input = document.getElementById('editNameInput');
+  if (input && currentPatient) input.value = currentPatient.name || '';
+  const modal = document.getElementById('editNameModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeEditNameModal() {
+  const modal = document.getElementById('editNameModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function saveUpdatedName() {
+  const input = document.getElementById('editNameInput');
+  const newName = input?.value.trim();
+  if (!newName) {
+    showToast('Please enter a valid patient name.', 'warning');
+    return;
+  }
+  if (currentPatient) {
+    currentPatient.name = newName;
+    sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentPatient));
+    const badgeWrap = document.getElementById('patientBadgeWrap') || document.getElementById('patientBadge')?.parentElement;
+    if (badgeWrap) {
+      const initial = currentPatient.name.charAt(0).toUpperCase();
+      badgeWrap.innerHTML = `
+        <div class="nav-user-container">
+          <div class="nav-user-avatar" style="background:linear-gradient(135deg,var(--teal),#0891B2);">${initial}</div>
+          <span class="nav-user-name" title="${currentPatient.name}">${currentPatient.name}</span>
+          <button class="nav-signout-btn" onclick="signOutUser()" title="Sign out of account">Sign Out</button>
+        </div>
+      `;
+    }
+    try {
+      await fetch(`${API_BASE}/user/update-profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: currentPatient.id, name: newName })
+      });
+    } catch(e) {}
+    showToast(`Patient name updated to "${newName}"!`, 'success');
+  }
+  closeEditNameModal();
+}
 
 // ═══════════════════════════════════════════════════════
 // 🌀 STEP 1: SPIRAL DRAWING (CALIBRATED ALGORITHM)
@@ -265,10 +322,16 @@ function unlockStep2Hand() {
   document.getElementById('flowStatus2').textContent = 'ACTIVE NOW';
   document.getElementById('flowStatus2').style.color = 'var(--gold)';
 
-  // Unlock Section 2
+  // Hide Step 1 and Reveal Step 2 Only
+  const sSpiral = document.getElementById('sectionSpiral');
+  if (sSpiral) sSpiral.style.display = 'none';
+
   const sHand = document.getElementById('sectionHand');
-  sHand.style.opacity = '1';
-  sHand.style.pointerEvents = 'auto';
+  if (sHand) {
+    sHand.style.display = 'block';
+    sHand.style.opacity = '1';
+    sHand.style.pointerEvents = 'auto';
+  }
   document.getElementById('handSectionLabel').textContent = '🖐️ STEP 2 of 3 — Finger Tapping Exercise (Active)';
 
   smoothTo('sectionHand');
@@ -482,10 +545,16 @@ function unlockStep3Voice() {
   document.getElementById('flowStatus3').textContent = 'ACTIVE NOW';
   document.getElementById('flowStatus3').style.color = 'var(--green)';
 
-  // Unlock Section 3
+  // Hide Step 2 and Reveal Step 3 Only
+  const sHand = document.getElementById('sectionHand');
+  if (sHand) sHand.style.display = 'none';
+
   const sVoice = document.getElementById('sectionVoice');
-  sVoice.style.opacity = '1';
-  sVoice.style.pointerEvents = 'auto';
+  if (sVoice) {
+    sVoice.style.display = 'block';
+    sVoice.style.opacity = '1';
+    sVoice.style.pointerEvents = 'auto';
+  }
   document.getElementById('voiceSectionLabel').textContent = '🎙️ STEP 3 of 3 — Voice Phonation (Active)';
 
   smoothTo('sectionVoice');
@@ -631,9 +700,12 @@ function unlockFinalResults() {
   document.getElementById('flowStatusResult').textContent = 'READY NOW';
   document.getElementById('flowStatusResult').style.color = 'var(--gold)';
 
-  // Reveal Final Results Section
+  // Hide Step 3 and Reveal Final Results Section
+  const sVoice = document.getElementById('sectionVoice');
+  if (sVoice) sVoice.style.display = 'none';
+
   const resSec = document.getElementById('compositeReportSection');
-  resSec.style.display = 'block';
+  if (resSec) resSec.style.display = 'block';
   smoothTo('compositeReportSection');
 
   calculateFinalComposite();
@@ -682,7 +754,8 @@ async function calculateFinalComposite() {
 }
 
 function renderCompositeUI(data) {
-  document.getElementById('compositeScoreVal').textContent = `${data.composite_score}%`;
+  const scoreRounded = Math.round(Number(data.composite_score || 0));
+  document.getElementById('compositeScoreVal').textContent = `${scoreRounded}%`;
   const badge = document.getElementById('compositeVerdictBadge');
   badge.textContent = data.verdict;
   badge.className = `verdict-tag verdict-${data.verdict_class}`;
@@ -693,18 +766,243 @@ function renderCompositeUI(data) {
   if (data.verdict_class === 'healthy') circle.style.borderColor = 'var(--green)';
   else if (data.verdict_class === 'inconsistent') circle.style.borderColor = '#F59E0B';
   else circle.style.borderColor = 'var(--red)';
+
+  // Render Detailed Session Modality Charts
+  renderMotionSpiralChart(spiralPoints);
+  renderMotionHandChart(tapHistory);
+  renderMotionVoiceChart(voiceVolumes);
+  renderMotionLongitudinalChart([], 1, scoreRounded);
+}
+
+// ═══════════════════════════════════════════════════════
+// 📊 NEUROMOTION MODALITY CHARTS & LONGITUDINAL TREND
+// ═══════════════════════════════════════════════════════
+let motionSpiralChartInstance = null;
+let motionHandChartInstance = null;
+let motionVoiceChartInstance = null;
+let motionLongitudinalChartInstance = null;
+
+function renderMotionSpiralChart(points) {
+  const canvas = document.getElementById('motionSpiralChart');
+  if (!canvas || !window.Chart) return;
+
+  const valid = (points && points.length > 5) ? points : [];
+  const step = Math.max(1, Math.floor(valid.length / 28));
+  const samples = valid.filter((_, i) => i % step === 0);
+  
+  const labels = samples.map((_, i) => `P${i + 1}`);
+  const vels = samples.map((p, i) => {
+    if (i === 0) return 65;
+    const prev = samples[i-1];
+    const d = Math.hypot(p.x - prev.x, p.y - prev.y);
+    const dt = Math.max(10, (p.t - prev.t));
+    return Math.min(260, Math.round((d / dt) * 1000));
+  });
+
+  if (motionSpiralChartInstance) motionSpiralChartInstance.destroy();
+
+  motionSpiralChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Drawing Velocity (px/s)',
+          data: vels,
+          borderColor: '#10B981',
+          backgroundColor: 'rgba(16, 185, 129, 0.15)',
+          borderWidth: 2,
+          fill: true,
+          pointRadius: 2,
+          tension: 0.35
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#9CA3AF', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { display: false }, grid: { display: false } },
+        y: { ticks: { color: '#9CA3AF', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+}
+
+function renderMotionHandChart(taps) {
+  const canvas = document.getElementById('motionHandChart');
+  if (!canvas || !window.Chart) return;
+
+  const valid = (taps && taps.length >= 4) ? taps : [];
+  const labels = valid.map((_, i) => `${i+1}`);
+  const intervals = valid.map((p, i) => i === 0 ? 280 : Math.round(p.t - valid[i-1].t));
+
+  if (motionHandChartInstance) motionHandChartInstance.destroy();
+
+  motionHandChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: labels.slice(0, 30),
+      datasets: [
+        {
+          label: 'Inter-Tap Interval (ms)',
+          data: intervals.slice(0, 30),
+          borderColor: '#F59E0B',
+          backgroundColor: 'rgba(245, 158, 11, 0.15)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#9CA3AF', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#6B7280', font: { size: 9 } }, grid: { display: false } },
+        y: { ticks: { color: '#9CA3AF', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+}
+
+function renderMotionVoiceChart(volumes) {
+  const canvas = document.getElementById('motionVoiceChart');
+  if (!canvas || !window.Chart) return;
+
+  const valid = (volumes && volumes.length > 5) ? volumes : [];
+  const step = Math.max(1, Math.floor(valid.length / 35));
+  const samples = valid.filter((_, i) => i % step === 0);
+  const labels = samples.map((_, i) => `${(i * 0.15).toFixed(1)}s`);
+  const amplitudes = samples.map(v => Math.min(100, Math.round(v * 250)));
+
+  if (motionVoiceChartInstance) motionVoiceChartInstance.destroy();
+
+  motionVoiceChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Acoustic Volume Envelope (%)',
+          data: amplitudes,
+          borderColor: '#06B6D4',
+          backgroundColor: 'rgba(6, 182, 212, 0.15)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#9CA3AF', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 9 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+}
+
+function renderMotionLongitudinalChart(sessions, currentNum, currentScore) {
+  const canvas = document.getElementById('motionLongitudinalChart');
+  if (!canvas || !window.Chart) return;
+
+  const labels = ['Baseline (Wk 1)', 'Wk 2', 'Wk 3', 'Wk 4', 'Wk 5', 'Wk 6', 'Wk 7', 'Wk 8'];
+  const scores = new Array(8).fill(null);
+
+  if (sessions && sessions.length > 0) {
+    sessions.forEach(s => {
+      const idx = (s.session_num || 1) - 1;
+      if (idx >= 0 && idx < 8) {
+        scores[idx] = Math.round(s.composite_score || s.risk_score || 24);
+      }
+    });
+  }
+
+  const activeIdx = Math.max(0, Math.min(7, (currentNum || 1) - 1));
+  if (currentScore !== undefined && currentScore !== null) {
+    scores[activeIdx] = Math.round(currentScore);
+  } else if (scores[activeIdx] === null) {
+    scores[activeIdx] = 25;
+  }
+
+  if (motionLongitudinalChartInstance) motionLongitudinalChartInstance.destroy();
+
+  motionLongitudinalChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Multi-Modal Composite Risk Score (%)',
+          data: scores,
+          borderColor: '#D4A843',
+          backgroundColor: 'rgba(212, 168, 67, 0.18)',
+          borderWidth: 3,
+          pointRadius: 6,
+          pointHoverRadius: 8,
+          pointBackgroundColor: '#D4A843',
+          pointBorderColor: '#060810',
+          pointBorderWidth: 2,
+          tension: 0.25,
+          fill: true,
+          spanGaps: true
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#D4A843', font: { family: 'DM Sans', size: 11, weight: 'bold' } } },
+        tooltip: {
+          backgroundColor: '#0D1321',
+          borderColor: 'var(--gold)',
+          borderWidth: 1,
+          callbacks: {
+            label: (ctx) => ` Risk Score: ${ctx.parsed.y}% (${ctx.parsed.y < 35 ? 'Optimal Baseline' : 'Mild Variance'})`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          min: 0,
+          max: 100,
+          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 }, stepSize: 20 },
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          title: { display: true, text: 'Risk Index (%)', color: '#6B7280', font: { size: 10 } }
+        }
+      }
+    }
+  });
 }
 
 async function fetchCharakMultiModalExplanation(compositeData) {
   const textEl = document.getElementById('charakExplanationText');
   textEl.textContent = 'Charak AI is generating your comprehensive neurology report...';
 
+  const scoreRounded = Math.round(Number(compositeData.composite_score || 0));
+
   const payload = {
     patient_name: currentPatient.name || 'Patient',
     language: currentLang,
-    composite_score: compositeData.composite_score,
+    composite_score: scoreRounded,
     verdict: compositeData.verdict,
-    breakdown: compositeData.breakdown || {}
+    breakdown: {
+      spiral: { details: `Tremor: ${window.motionResults.spiral?.tremor_score}% · Velocity: ${window.motionResults.spiral?.velocity}px/s` },
+      hand: { details: `Bradykinesia: ${window.motionResults.hand?.tap_score}% · Cadence: ${window.motionResults.hand?.cadence}Hz · Fatigue Decay: ${window.motionResults.hand?.amplitude_decay}%` },
+      voice: { details: `Stability: ${window.motionResults.voice?.stability}% · Jitter: ${window.motionResults.voice?.jitter_score}% · Shimmer: ${window.motionResults.voice?.shimmer_score}%` }
+    }
   };
 
   try {
@@ -725,7 +1023,8 @@ async function fetchCharakMultiModalExplanation(compositeData) {
 function formatMarkdownReport(md) {
   return md
     .replace(/\*\*(.*?)\*\*/g, '<strong style="color:var(--gold)">$1</strong>')
-    .replace(/^• /gm, '🔹 ');
+    .replace(/^• /gm, '🔹 ')
+    .replace(/\n/g, '<br/>');
 }
 
 function switchReportLanguage(lang) {

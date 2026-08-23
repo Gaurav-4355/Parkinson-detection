@@ -62,12 +62,106 @@ nav {
 
 .nav-badge {
   font-family: 'Space Mono', monospace;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--gold);
-  border: 1px solid var(--gold);
-  padding: 0.2rem 0.7rem;
+  border: 1px solid rgba(212,168,67,0.4);
+  background: rgba(212,168,67,0.08);
+  padding: 0.35rem 0.85rem;
   border-radius: 100px;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nav-badge:hover {
+  background: rgba(212,168,67,0.18);
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(212,168,67,0.3);
+}
+
+.nav-user-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: rgba(13,19,33,0.85);
+  border: 1px solid rgba(212,168,67,0.35);
+  padding: 0.3rem 0.6rem 0.3rem 0.75rem;
+  border-radius: 100px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.85rem;
+  color: var(--white);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  backdrop-filter: blur(12px);
+  margin-left: auto;
+}
+
+.nav-user-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), #B8860B);
+  color: #000;
+  font-weight: 800;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nav-user-name {
+  font-weight: 600;
+  color: #FFFFFF;
+  font-size: 0.85rem;
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-signout-btn {
+  background: rgba(239,68,68,0.12);
+  border: 1px solid rgba(239,68,68,0.35);
+  color: #fca5a5;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.nav-signout-btn:hover {
+  background: rgba(239,68,68,0.3);
+  border-color: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(239,68,68,0.4);
+  transform: translateY(-1px);
+}
+
+.name-edit-btn {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  color: var(--gold);
+  cursor: pointer;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.72rem;
+  border-radius: 6px;
+  margin-left: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  transition: all 0.2s;
+}
+.name-edit-btn:hover {
+  background: rgba(212,168,67,0.2);
+  border-color: var(--gold);
+  color: #fff;
 }
 
 /* ─── HERO ─── */

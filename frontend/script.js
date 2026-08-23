@@ -9,7 +9,7 @@ var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || 
   : 'https://typesense-1-u1dz.onrender.com');
 window.API_BASE = API_BASE;
 
-const MIN_KEYSTROKES = 20;
+const MIN_KEYSTROKES = 80;
 
 // ── GLOBAL STATE ──
 let keyEvents = [];
@@ -367,16 +367,63 @@ async function submitLogin() {
 
 function updateUserUI() {
   const nameEl = document.getElementById('userNameDisplay');
-  const navBtn = document.getElementById('navUserBtn');
+  const navBtnWrap = document.getElementById('navUserBtnWrap') || document.getElementById('navUserBtn')?.parentElement;
+  
   if (currentUser && currentUser.email) {
-    if (nameEl) nameEl.textContent = `${currentUser.name} (${currentUser.email})`;
-    if (navBtn) {
-      navBtn.innerHTML = `👤 ${currentUser.name} <span onclick="event.stopPropagation(); signOutUser();" style="color:var(--red);margin-left:0.6rem;font-size:0.75rem;text-decoration:underline;cursor:pointer;">(Sign Out)</span>`;
+    const initial = (currentUser.name || 'P').charAt(0).toUpperCase();
+    if (nameEl) {
+      nameEl.innerHTML = `Patient: <strong style="color:var(--gold);">${currentUser.name}</strong> (${currentUser.email}) <button class="name-edit-btn" onclick="openEditNameModal()" title="Edit Name">✏️ Edit</button>`;
+    }
+    if (navBtnWrap) {
+      navBtnWrap.innerHTML = `
+        <div class="nav-user-container">
+          <div class="nav-user-avatar">${initial}</div>
+          <span class="nav-user-name" title="${currentUser.name}">${currentUser.name}</span>
+          <button class="nav-signout-btn" onclick="signOutUser()" title="Sign out of account">Sign Out</button>
+        </div>
+      `;
     }
   } else {
     if (nameEl) nameEl.textContent = 'Sign In Required';
-    if (navBtn) navBtn.innerHTML = `👤 Sign In / Register`;
+    if (navBtnWrap) {
+      navBtnWrap.innerHTML = `<button id="navUserBtn" class="nav-badge" onclick="openAuthModal()" style="cursor:pointer;">👤 Sign In / Register</button>`;
+    }
   }
+}
+
+function openEditNameModal() {
+  const input = document.getElementById('editNameInput');
+  if (input && currentUser) input.value = currentUser.name || '';
+  const modal = document.getElementById('editNameModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeEditNameModal() {
+  const modal = document.getElementById('editNameModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function saveUpdatedName() {
+  const input = document.getElementById('editNameInput');
+  const newName = input?.value.trim();
+  if (!newName) {
+    showToast('Please enter a valid patient name.', 'warning');
+    return;
+  }
+  if (currentUser) {
+    currentUser.name = newName;
+    sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentUser));
+    updateUserUI();
+    try {
+      await fetch(`${API_BASE}/user/update-profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: currentUser.id, name: newName })
+      });
+    } catch(e) {}
+    showToast(`Patient name updated to "${newName}"!`, 'success');
+  }
+  closeEditNameModal();
 }
 
 function signOutUser() {
@@ -423,6 +470,8 @@ function renderTimeline(sessions, currentNum) {
     step.appendChild(lbl);
     container.appendChild(step);
   }
+
+  renderLongitudinalChart(valid, currentNum);
 }
 
 // ═══════════════════════════════════════════════════════
@@ -543,10 +592,16 @@ function unlockNtStep2Spiral() {
   document.getElementById('ntFlowStatus2').textContent = 'ACTIVE NOW';
   document.getElementById('ntFlowStatus2').style.color = 'var(--teal)';
 
-  // Unlock Section 2
+  // Hide Step 1 and Reveal Step 2 Only
+  const sTyping = document.getElementById('sectionStep1Typing');
+  if (sTyping) sTyping.style.display = 'none';
+
   const sSpiral = document.getElementById('sectionStep2Spiral');
-  sSpiral.style.opacity = '1';
-  sSpiral.style.pointerEvents = 'auto';
+  if (sSpiral) {
+    sSpiral.style.display = 'block';
+    sSpiral.style.opacity = '1';
+    sSpiral.style.pointerEvents = 'auto';
+  }
   document.getElementById('ntSpiralLabel').textContent = '🌀 STEP 2 of 3 — Spiral Drawing (Active)';
 
   initNtSpiralCanvas();
@@ -728,10 +783,16 @@ function unlockNtStep3Hand() {
   document.getElementById('ntFlowStatus3').textContent = 'ACTIVE NOW';
   document.getElementById('ntFlowStatus3').style.color = 'var(--gold)';
 
-  // Unlock Section 3
+  // Hide Step 2 and Reveal Step 3 Only
+  const sSpiral = document.getElementById('sectionStep2Spiral');
+  if (sSpiral) sSpiral.style.display = 'none';
+
   const sHand = document.getElementById('sectionStep3Hand');
-  sHand.style.opacity = '1';
-  sHand.style.pointerEvents = 'auto';
+  if (sHand) {
+    sHand.style.display = 'block';
+    sHand.style.opacity = '1';
+    sHand.style.pointerEvents = 'auto';
+  }
   document.getElementById('ntHandLabel').textContent = '🖐️ STEP 3 of 3 — Finger Tapping Exercise (Active)';
 
   smoothTo('sectionStep3Hand');
@@ -942,9 +1003,12 @@ function unlockNtFinalResults() {
   document.getElementById('ntFlowStatusResult').textContent = 'READY NOW';
   document.getElementById('ntFlowStatusResult').style.color = 'var(--gold)';
 
-  // Reveal Final Result Section
+  // Hide Step 3 and Reveal Final Result Section
+  const sHand = document.getElementById('sectionStep3Hand');
+  if (sHand) sHand.style.display = 'none';
+
   const resSec = document.getElementById('typingFinalResultSection');
-  resSec.style.display = 'block';
+  if (resSec) resSec.style.display = 'block';
   smoothTo('typingFinalResultSection');
 
   calculateNtFinalComposite();
@@ -980,6 +1044,11 @@ async function calculateNtFinalComposite() {
   else if (verdictClass === 'inconsistent') circle.style.borderColor = '#F59E0B';
   else circle.style.borderColor = 'var(--red)';
 
+  // Render Detailed Session Modality Charts
+  renderKeystrokeChart(keyEvents);
+  renderNtSpiralChart(ntSpiralPoints);
+  renderNtHandChart(ntTapHistory);
+
   // Save session record to backend
   if (currentUser && currentUser.id) {
     try {
@@ -996,9 +1065,255 @@ async function calculateNtFinalComposite() {
       });
       fetchUserHistory();
     } catch(e) {}
+  } else {
+    renderLongitudinalChart([], 1, compositeScore);
   }
 
   fetchNtCharakExplanation(compositeScore, verdict);
+}
+
+// ═══════════════════════════════════════════════════════
+// 📊 DETAILED RESULT CHARTS & LONGITUDINAL TREND
+// ═══════════════════════════════════════════════════════
+let ntKeystrokeChartInstance = null;
+let ntSpiralChartInstance = null;
+let ntHandChartInstance = null;
+let ntLongitudinalChartInstance = null;
+
+function renderKeystrokeChart(events) {
+  const canvas = document.getElementById('ntKeystrokeChart');
+  if (!canvas || !window.Chart) return;
+
+  const validEvents = (events && events.length > 0) ? events.slice(0, 45) : [];
+  if (validEvents.length === 0) return;
+
+  const labels = validEvents.map((e, idx) => (e.key && e.key.length === 1) ? e.key.toUpperCase() : `#${idx+1}`);
+  const holds = validEvents.map(e => Math.round(e.hold || 95));
+  const flights = validEvents.map((e, i) => i === 0 ? 0 : Math.round(flightTimes[i-1] || 150));
+
+  const barColors = holds.map(h => h > 160 ? 'rgba(239, 68, 68, 0.85)' : 'rgba(212, 168, 67, 0.85)');
+
+  if (ntKeystrokeChartInstance) ntKeystrokeChartInstance.destroy();
+
+  ntKeystrokeChartInstance = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Finger Hold Duration (ms)',
+          data: holds,
+          backgroundColor: barColors,
+          borderRadius: 4,
+          order: 2,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Inter-Key Flight Gap (ms)',
+          data: flights,
+          type: 'line',
+          borderColor: '#06B6D4',
+          backgroundColor: 'rgba(6, 182, 212, 0.15)',
+          borderWidth: 2.5,
+          pointRadius: 3,
+          pointBackgroundColor: '#06B6D4',
+          tension: 0.3,
+          order: 1,
+          yAxisID: 'y'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#9CA3AF', font: { family: 'DM Sans', size: 11 } } },
+        tooltip: {
+          backgroundColor: '#0D1321',
+          borderColor: 'rgba(212,168,67,0.4)',
+          borderWidth: 1,
+          titleColor: '#D4A843',
+          bodyColor: '#FFFFFF'
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 } },
+          grid: { display: false }
+        },
+        y: {
+          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          title: { display: true, text: 'Time (ms)', color: '#9CA3AF', font: { size: 10 } }
+        }
+      }
+    }
+  });
+}
+
+function renderNtSpiralChart(points) {
+  const canvas = document.getElementById('ntSpiralChart');
+  if (!canvas || !window.Chart) return;
+
+  const valid = (points && points.length > 5) ? points : [];
+  const step = Math.max(1, Math.floor(valid.length / 28));
+  const samples = valid.filter((_, i) => i % step === 0);
+  
+  const labels = samples.map((_, i) => `P${i + 1}`);
+  const vels = samples.map((p, i) => {
+    if (i === 0) return 65;
+    const prev = samples[i-1];
+    const d = Math.hypot(p.x - prev.x, p.y - prev.y);
+    const dt = Math.max(10, (p.t - prev.t));
+    return Math.min(260, Math.round((d / dt) * 1000));
+  });
+
+  if (ntSpiralChartInstance) ntSpiralChartInstance.destroy();
+
+  ntSpiralChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Drawing Velocity (px/s)',
+          data: vels,
+          borderColor: '#10B981',
+          backgroundColor: 'rgba(16, 185, 129, 0.15)',
+          borderWidth: 2,
+          fill: true,
+          pointRadius: 2,
+          tension: 0.35
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#9CA3AF', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { display: false }, grid: { display: false } },
+        y: { ticks: { color: '#9CA3AF', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+}
+
+function renderNtHandChart(taps) {
+  const canvas = document.getElementById('ntHandChart');
+  if (!canvas || !window.Chart) return;
+
+  const valid = (taps && taps.length >= 4) ? taps : [];
+  const labels = valid.map((_, i) => `${i+1}`);
+  const intervals = valid.map((p, i) => i === 0 ? 280 : Math.round(p.t - valid[i-1].t));
+
+  if (ntHandChartInstance) ntHandChartInstance.destroy();
+
+  ntHandChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: labels.slice(0, 30),
+      datasets: [
+        {
+          label: 'Inter-Tap Interval (ms)',
+          data: intervals.slice(0, 30),
+          borderColor: '#F59E0B',
+          backgroundColor: 'rgba(245, 158, 11, 0.15)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#9CA3AF', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#6B7280', font: { size: 9 } }, grid: { display: false } },
+        y: { ticks: { color: '#9CA3AF', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+}
+
+function renderLongitudinalChart(sessions, currentNum, currentScore) {
+  const canvas = document.getElementById('longitudinalChart');
+  if (!canvas || !window.Chart) return;
+
+  const labels = ['Baseline (Wk 1)', 'Wk 2', 'Wk 3', 'Wk 4', 'Wk 5', 'Wk 6', 'Wk 7', 'Wk 8'];
+  const scores = new Array(8).fill(null);
+
+  if (sessions && sessions.length > 0) {
+    sessions.forEach(s => {
+      const idx = (s.session_num || 1) - 1;
+      if (idx >= 0 && idx < 8) {
+        scores[idx] = Math.round(s.composite_score || s.risk_score || 24);
+      }
+    });
+  }
+
+  const activeIdx = Math.max(0, Math.min(7, (currentNum || 1) - 1));
+  if (currentScore !== undefined && currentScore !== null) {
+    scores[activeIdx] = Math.round(currentScore);
+  } else if (scores[activeIdx] === null) {
+    scores[activeIdx] = 25;
+  }
+
+  if (ntLongitudinalChartInstance) ntLongitudinalChartInstance.destroy();
+
+  ntLongitudinalChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Composite Motor Risk Score (%)',
+          data: scores,
+          borderColor: '#D4A843',
+          backgroundColor: 'rgba(212, 168, 67, 0.18)',
+          borderWidth: 3,
+          pointRadius: 6,
+          pointHoverRadius: 8,
+          pointBackgroundColor: '#D4A843',
+          pointBorderColor: '#060810',
+          pointBorderWidth: 2,
+          tension: 0.25,
+          fill: true,
+          spanGaps: true
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#D4A843', font: { family: 'DM Sans', size: 11, weight: 'bold' } } },
+        tooltip: {
+          backgroundColor: '#0D1321',
+          borderColor: 'var(--gold)',
+          borderWidth: 1,
+          callbacks: {
+            label: (ctx) => ` Risk Score: ${ctx.parsed.y}% (${ctx.parsed.y < 35 ? 'Optimal Baseline' : 'Mild Variance'})`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          min: 0,
+          max: 100,
+          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 }, stepSize: 20 },
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          title: { display: true, text: 'Risk Index (%)', color: '#6B7280', font: { size: 10 } }
+        }
+      }
+    }
+  });
 }
 
 async function fetchNtCharakExplanation(compositeScore, verdict) {
@@ -1011,9 +1326,9 @@ async function fetchNtCharakExplanation(compositeScore, verdict) {
     composite_score: compositeScore,
     verdict: verdict,
     breakdown: {
-      typing: { details: `Risk: ${window.ntResults.typing?.risk_score}%` },
-      spiral: { details: `Tremor: ${window.ntResults.spiral?.tremor_score}%` },
-      hand: { details: `Bradykinesia: ${window.ntResults.hand?.tap_score}%` }
+      typing: { details: `Risk: ${window.ntResults.typing?.risk_score}% · Avg Hold: ${window.ntResults.typing?.avg_hold}ms · Avg Flight: ${window.ntResults.typing?.avg_flight}ms · CV: ${window.ntResults.typing?.variability}` },
+      spiral: { details: `Tremor: ${window.ntResults.spiral?.tremor_score}% · Velocity: ${window.ntResults.spiral?.velocity}px/s` },
+      hand: { details: `Bradykinesia: ${window.ntResults.hand?.tap_score}% · Cadence: ${window.ntResults.hand?.cadence}Hz · Fatigue Decay: ${window.ntResults.hand?.amplitude_decay}%` }
     }
   };
 
@@ -1035,7 +1350,8 @@ async function fetchNtCharakExplanation(compositeScore, verdict) {
 function formatMarkdownReport(md) {
   return md
     .replace(/\*\*(.*?)\*\*/g, '<strong style="color:var(--gold)">$1</strong>')
-    .replace(/^• /gm, '🔹 ');
+    .replace(/^• /gm, '🔹 ')
+    .replace(/\n/g, '<br/>');
 }
 
 function switchNtReportLanguage(lang) {
@@ -1069,17 +1385,33 @@ function showNeurologistSection() {
   }
 }
 
+// ── PROMPT LIBRARY & SWITCHER ──
+const TYPING_PROMPTS = [
+  "The rhythm of our fingers tells a story of neural health. Regular testing helps monitor motor control and subtle movement changes over time.",
+  "Early detection of movement changes gives doctors the best chance to help. Typing patterns reflect delicate brain coordination and timing.",
+  "Health monitoring should be as natural as everyday tasks. Consistent keystroke rhythms demonstrate healthy dopamine motor regulation.",
+  "Neuroplasticity allows the human brain to adapt and preserve fine motor reflexes. Regular monitoring helps maintain active neuromuscular health.",
+  "A quick movement of fingers across keys creates precise timing intervals that reveal sub-second neuromuscular coordination.",
+  "Clear thinking and steady fingers work together seamlessly when the nervous system maintains optimal motor signaling."
+];
+let currentPromptIndex = 0;
+
+function cycleTypingPrompt() {
+  currentPromptIndex = (currentPromptIndex + 1) % TYPING_PROMPTS.length;
+  const promptEl = document.getElementById('promptText');
+  if (promptEl) {
+    promptEl.textContent = TYPING_PROMPTS[currentPromptIndex];
+    showToast('Typing sentence updated!', 'info', 1800);
+  }
+}
+
 // ── DOM READY ──
 document.addEventListener('DOMContentLoaded', () => {
   setupTypingListeners();
   initUser();
-  const prompts = [
-    "The rhythm of our fingers tells a story of neural health. Regular testing helps monitor motor control and subtle movement changes over time.",
-    "Early detection of movement changes gives doctors the best chance to help. Typing patterns reflect delicate brain coordination.",
-    "Health monitoring should be as natural as everyday tasks. Consistent keystroke rhythms demonstrate healthy dopamine motor regulation."
-  ];
   const promptEl = document.getElementById('promptText');
   if (promptEl) {
-    promptEl.textContent = prompts[Math.floor(Math.random() * prompts.length)];
+    currentPromptIndex = Math.floor(Math.random() * TYPING_PROMPTS.length);
+    promptEl.textContent = TYPING_PROMPTS[currentPromptIndex];
   }
 });

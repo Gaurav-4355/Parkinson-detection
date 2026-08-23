@@ -87,7 +87,14 @@ def get_or_create_user(email=None, name=None, age_group="18-35", typing_exp="5+ 
         row = cur.fetchone()
         if row:
             existing = dict(row)
-            updated_name = clean_name or (fallback_name if existing.get('name', '').startswith('User ') else existing.get('name'))
+            # If a clean name is provided, update it; otherwise keep existing if it's not generic 'User ...'
+            if clean_name:
+                updated_name = clean_name
+            elif existing.get('name', '').startswith('User ') or existing.get('name', '') == fallback_name:
+                updated_name = clean_name or existing.get('name') or fallback_name
+            else:
+                updated_name = existing.get('name')
+
             cur.execute("""
                 UPDATE users 
                 SET name = COALESCE(?, name),
@@ -107,8 +114,14 @@ def get_or_create_user(email=None, name=None, age_group="18-35", typing_exp="5+ 
         row = cur.fetchone()
         if row:
             existing = dict(row)
-            # If a clean name is passed or previous name was generic 'User xxxx', update to real name
-            updated_name = clean_name or (fallback_name if existing.get('name', '').startswith('User ') else existing.get('name'))
+            # If a clean name is passed, always prioritize the user's real name
+            if clean_name:
+                updated_name = clean_name
+            elif existing.get('name', '').startswith('User ') or existing.get('name', '') == fallback_name:
+                updated_name = clean_name or existing.get('name') or fallback_name
+            else:
+                updated_name = existing.get('name')
+
             cur.execute("""
                 UPDATE users 
                 SET name = COALESCE(?, name),
@@ -141,6 +154,27 @@ def get_or_create_user(email=None, name=None, age_group="18-35", typing_exp="5+ 
         "profession": profession or "General",
         "auth_provider": auth_provider
     }
+
+def update_user_profile(user_id, name=None, age_group=None, typing_exp=None, profession=None):
+    if not user_id:
+        return None
+    conn = get_connection()
+    cur = conn.cursor()
+    clean_name = name.strip() if (name and isinstance(name, str) and name.strip()) else None
+    
+    cur.execute("""
+        UPDATE users 
+        SET name = COALESCE(?, name),
+            age_group = COALESCE(?, age_group),
+            typing_exp = COALESCE(?, typing_exp),
+            profession = COALESCE(?, profession)
+        WHERE id = ?
+    """, (clean_name, age_group, typing_exp, profession, user_id))
+    conn.commit()
+    cur.execute("SELECT * FROM users WHERE id = ?", (user_id,))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row) if row else None
 
 def save_session(session_id, features, risk_score, risk_level, user_id=None, session_num=1, status_label="Healthy Rhythm Baseline"):
     conn = get_connection()
