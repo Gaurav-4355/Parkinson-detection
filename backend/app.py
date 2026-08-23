@@ -46,10 +46,10 @@ def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
     if not groq_client:
         return None
     models_to_try = [
+        "llama-3.3-70b-versatile",
+        "llama-3.1-70b-versatile",
         "llama-3.1-8b-instant",
-        "llama3-70b-8192",
-        "llama3-8b-8192",
-        "mixtral-8x7b-32768"
+        "gemma2-9b-it"
     ]
     for model_name in models_to_try:
         try:
@@ -401,6 +401,145 @@ def ai_chat():
     except Exception as e:
         traceback.print_exc()
         return jsonify({"reply": "Hello! I am Charak AI. How can I assist you with TypeSense screening today?"}), 200
+
+# ── MULTI-MODAL ANALYSIS (SPIRAL + VOICE + HAND MOTION EXERCISE) ──
+@app.route('/analyze/multimodal', methods=['POST', 'OPTIONS'])
+def analyze_multimodal():
+    if request.method == 'OPTIONS':
+        return '', 204
+    try:
+        data = request.get_json() or {}
+        spiral = data.get('spiral') # { tremor_score: 0-100, speed_var: 0-1, deviation: 0-100 }
+        voice = data.get('voice')   # { jitter_score: 0-100, shimmer_score: 0-100, stability: 0-100 }
+        hand = data.get('hand')     # { tap_score: 0-100, amplitude_decay: 0-1, tap_count: int, cadence: float }
+        typing = data.get('typing') # { risk_score: 0-100 }
+        patient_name = data.get('patient_name', 'Patient')
+
+        weights = []
+        scores = []
+        breakdown = {}
+
+        if spiral and 'tremor_score' in spiral:
+            s_score = float(spiral['tremor_score'])
+            weights.append(0.35)
+            scores.append(s_score)
+            breakdown['spiral'] = {
+                'score': round(s_score, 1),
+                'label': 'Optimal Smoothness' if s_score < 35 else ('Mild Tremor' if s_score < 60 else 'Kinetic Tremor Detected'),
+                'details': f"Tremor Index: {spiral.get('tremor_score', 0):.1f}%, Deviation: {spiral.get('deviation', 0):.1f}%"
+            }
+
+        if voice and 'stability' in voice:
+            v_score = 100.0 - float(voice['stability']) # Invert stability to risk
+            weights.append(0.30)
+            scores.append(v_score)
+            breakdown['voice'] = {
+                'score': round(v_score, 1),
+                'label': 'Normal Acoustic Tone' if v_score < 35 else ('Mild Dysphonia' if v_score < 60 else 'Vocal Instability'),
+                'details': f"Stability: {voice.get('stability', 0):.1f}%, Jitter: {voice.get('jitter_score', 0):.1f}%"
+            }
+
+        if hand and 'tap_score' in hand:
+            h_score = float(hand['tap_score'])
+            weights.append(0.35)
+            scores.append(h_score)
+            breakdown['hand'] = {
+                'score': round(h_score, 1),
+                'label': 'Normal Rhythm & Amplitude' if h_score < 35 else ('Mild Fatigue Drop-off' if h_score < 60 else 'Bradykinesia Detected'),
+                'details': f"Taps: {hand.get('tap_count', 0)}, Cadence: {hand.get('cadence', 0):.1f} Hz, Fatigue Decay: {hand.get('amplitude_decay', 0):.1f}%"
+            }
+
+        if typing and 'risk_score' in typing:
+            t_score = float(typing['risk_score'])
+            weights.append(0.20)
+            scores.append(t_score)
+            breakdown['typing'] = {
+                'score': round(t_score, 1),
+                'label': 'Healthy Rhythm' if t_score < 35 else ('Mild Inconsistency' if t_score < 60 else 'Sub-second Delay'),
+                'details': f"Typing Risk Score: {t_score:.1f}%"
+            }
+
+        if not scores:
+            return jsonify({"error": "No valid biomarker tests provided"}), 400
+
+        total_weight = sum(weights)
+        composite_score = sum(s * w for s, w in zip(scores, weights)) / total_weight
+        composite_score = round(max(0.0, min(100.0, composite_score)), 1)
+
+        if composite_score < 35.0:
+            verdict = "HEALTHY MOTOR BASELINE"
+            verdict_desc = "All multi-modal biomarkers (spiral, voice phonation, hand tapping) demonstrate healthy motor coordination, consistent velocity, and optimal dopamine-regulated timing."
+            verdict_class = "healthy"
+        elif composite_score < 60.0:
+            verdict = "MILD / INCONSISTENT VARIABILITY"
+            verdict_desc = "Minor fluctuations in motor rhythm or vocal stability observed. Could be attributable to temporary fatigue, stress, or early sub-clinical motor variance."
+            verdict_class = "inconsistent"
+        else:
+            verdict = "ELEVATED NEUROLOGICAL RISK"
+            verdict_desc = "Noticeable kinetic tremors, acoustic frequency instability, or bradykinesia amplitude decay detected across multiple modalities. Clinical specialist consultation is recommended."
+            verdict_class = "elevated"
+
+        return jsonify({
+            "composite_score": composite_score,
+            "verdict": verdict,
+            "verdict_desc": verdict_desc,
+            "verdict_class": verdict_class,
+            "breakdown": breakdown,
+            "tests_completed": len(scores)
+        })
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/ai-explain-multimodal', methods=['POST', 'OPTIONS'])
+def ai_explain_multimodal():
+    if request.method == 'OPTIONS':
+        return '', 204
+    try:
+        data = request.get_json() or {}
+        patient_name = data.get('patient_name', 'Patient')
+        language = data.get('language', 'english').lower()
+        composite_score = data.get('composite_score', 25)
+        verdict = data.get('verdict', 'HEALTHY MOTOR BASELINE')
+        breakdown = data.get('breakdown', {})
+
+        spiral_info = breakdown.get('spiral', {}).get('details', 'N/A')
+        voice_info = breakdown.get('voice', {}).get('details', 'N/A')
+        hand_info = breakdown.get('hand', {}).get('details', 'N/A')
+        typing_info = breakdown.get('typing', {}).get('details', 'N/A')
+
+        prompt = f"""You are Charak AI, a clinical neurology screening intelligence specializing in multi-modal movement disorder evaluation.
+Generate an in-depth, structured clinical summary for {patient_name} based on the following multi-modal screening results:
+
+- Overall Composite Neurological Risk Score: {composite_score}/100
+- Multi-Modal Verdict: {verdict}
+- 1. Archimedean Spiral Test (Kinetic Tremor & Micrographia): {spiral_info}
+- 2. Voice Acoustic Phonation (Acoustic Dysphonia & Jitter): {voice_info}
+- 3. MDS-UPDRS Task 3.4 Live Finger Tapping (Bradykinesia & Hypokinesia Amplitude Decay): {hand_info}
+- 4. Keystroke Rhythm Dynamics: {typing_info}
+
+Language requirement: {language} (if 'hindi', write in formal Hindi script; if 'hinglish', friendly conversational Hinglish; if 'english', clear clinical English).
+
+Provide a structured report addressing:
+1. **🌀 Spiral & Fine Motor Analysis**: Explanation of kinetic tremor, smooth velocity, and drawing deviation.
+2. **🎙️ Voice Acoustic Stability**: Assessment of vocal cord vibration stability and jitter/shimmer.
+3. **🖐️ MDS-UPDRS Finger Tapping (Bradykinesia)**: Analysis of tapping cadence, rhythm continuity, and amplitude fatigue decay.
+4. **🩺 Clinical Synthesis & Action Plan**: Final conclusion and recommendations for {patient_name} and their neurologist."""
+
+        explanation = generate_groq_completion([{"role": "user", "content": prompt}], max_tokens=550)
+
+        if not explanation:
+            if language == 'hindi':
+                explanation = f"**न्यूरोमोशन मल्टी-मोडल क्लिनिकल रिपोर्ट:**\n\n• **समग्र स्थिति:** {verdict} (स्कोर: {composite_score}/100)\n• **स्पाइरल टेस्ट:** {spiral_info}\n• **वॉयस एनालिसिस:** {voice_info}\n• **फिंगर टैपिंग:** {hand_info}\n• **निष्कर्ष:** मल्टी-मोडल स्क्रीनिंग परीक्षण पूर्ण हुए। विस्तृत मूल्यांकन के लिए यह रिपोर्ट न्यूरोलॉजिस्ट से साझा करें।"
+            elif language == 'hinglish':
+                explanation = f"**NeuroMotion Multi-Modal Clinical Report:**\n\n• **Overall Verdict:** {verdict} (Score: {composite_score}/100)\n• **Spiral Tremor:** {spiral_info}\n• **Voice Phonation:** {voice_info}\n• **MDS-UPDRS Finger Tapping:** {hand_info}\n• **Next Steps:** Screening complete across all motor modalities. Share these quantified metrics with your doctor for comprehensive neurological review."
+            else:
+                explanation = f"**NeuroMotion Multi-Modal Clinical Screening Report:**\n\n• **Overall Verdict:** {verdict} (Composite Risk Score: {composite_score}/100)\n• **Archimedean Spiral:** {spiral_info}\n• **Voice Acoustic Phonation:** {voice_info}\n• **MDS-UPDRS Finger Tapping:** {hand_info}\n• **Clinical Guidance:** Multi-biomarker triangulation provides comprehensive motor evaluation. Present this report to a neurologist for definitive clinical examination."
+
+        return jsonify({"explanation": explanation}), 200
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
 
 # ── FRONTEND STATIC SERVING ──
 @app.route('/', methods=['GET'])

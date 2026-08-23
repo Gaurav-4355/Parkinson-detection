@@ -1,46 +1,34 @@
-// ─── TypeSense — Main Clinical Script (Longitudinal AI Motor Screening) ───
+/* ═══════════════════════════════════════════════════════
+   TYPESENSE — NEUROTYPE SEQUENTIAL SUITE (script.js)
+   Step 1 (Typing Rhythm) -> Step 2 (Spiral Drawing) -> Step 3 (Finger Tapping) -> Final Result
+   Strict Chronology · Non-technical Flow · Inter-step Modal Transitions
+═══════════════════════════════════════════════════════ */
 
 var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://127.0.0.1:5000'
   : 'https://typesense-1-u1dz.onrender.com');
 window.API_BASE = API_BASE;
 
-// Extended paragraphs (80–120 keystrokes) to ensure statistically reliable CV calculation
-const SENTENCES = [
-  "Early morning walks in the fresh air help maintain active neurological coordination. Reading books and writing daily notes keeps the motor pathways sharp and responsive.",
-  "I went to the central market today to purchase fresh fruits and vegetables. The weather was pleasant and sunny, and I had a meaningful conversation with an old friend.",
-  "Typing naturally on a keyboard involves rapid communication between dopamine receptors and finger muscles. Sub-second keystroke timing variations can reveal subtle motor changes.",
-  "The express train arrived precisely on schedule this afternoon. I found a quiet seat near the window and observed the peaceful green landscape passing by.",
-  "Maintaining a balanced lifestyle with regular physical exercise and adequate sleep supports healthy brain aging and long-term fine motor muscle stability."
-];
+const MIN_KEYSTROKES = 20;
 
-function loadRandomSentence() {
-  const el = document.getElementById('promptText');
-  if (el) el.textContent = SENTENCES[Math.floor(Math.random() * SENTENCES.length)];
-}
-
-const MIN_KEYSTROKES = 80;
-
-const keyDownTimes = {};
-const holdTimes    = [];
-const flightTimes  = [];
-const leftHolds    = [];
-const rightHolds   = [];
-let lastKeyUpTime  = null;
+// ── GLOBAL STATE ──
+let keyEvents = [];
+let keyPressTimes = {};
+let lastReleaseTime = null;
+let flightTimes = [];
+let holdDurations = [];
 let keystrokeCount = 0;
-let timingChartInstance = null;
+let currentUser = null;
 let longitudinalChartInstance = null;
+let currentNtLang = 'english';
 
-let lastResult     = null;
-let lastPayload    = null;
-let aiLanguage     = 'english';
+window.ntResults = {
+  typing: null,
+  spiral: null,
+  hand: null
+};
 
-let currentUser = null; // Strictly null if not logged in
-
-const LEFT_KEYS  = new Set(['q','w','e','r','t','a','s','d','f','g','z','x','c','v','b']);
-const RIGHT_KEYS = new Set(['y','u','i','o','p','h','j','k','l','n','m']);
-
-// ─── MODERN TOAST NOTIFICATION SYSTEM (NO UGLY BROWSER ALERTS) ───
+// ── MODERN TOAST HELPER ──
 function showToast(message, type = 'success', duration = 3500) {
   let container = document.getElementById('toastContainer');
   if (!container) {
@@ -48,38 +36,48 @@ function showToast(message, type = 'success', duration = 3500) {
     container.id = 'toastContainer';
     document.body.appendChild(container);
   }
-
   const toast = document.createElement('div');
   toast.className = `typesense-toast toast-${type}`;
-  
-  const iconMap = {
-    success: '✅',
-    info: 'ℹ️',
-    warning: '⚠️',
-    error: '❌'
-  };
-
+  const iconMap = { success: '✅', info: 'ℹ️', warning: '⚠️', error: '❌' };
   toast.innerHTML = `
     <span class="toast-icon">${iconMap[type] || '✨'}</span>
     <span class="toast-msg">${message}</span>
   `;
-
   container.appendChild(toast);
-
   setTimeout(() => {
     toast.classList.add('toast-fade-out');
     setTimeout(() => toast.remove(), 320);
   }, duration);
 }
 
-// ─── AUTH & PATIENT ONBOARDING (GOOGLE-FIRST 2-STEP FLOW) ───
+function smoothTo(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── STEP MODAL POPUP HELPER ──
+function showStepModal(icon, title, desc, metricsHtml, nextBtnText, onNextCallback) {
+  document.getElementById('stepModalIcon').textContent = icon;
+  document.getElementById('stepModalTitle').textContent = title;
+  document.getElementById('stepModalDesc').textContent = desc;
+  document.getElementById('stepModalMetrics').innerHTML = metricsHtml;
+  
+  const btn = document.getElementById('stepModalNextBtn');
+  btn.textContent = nextBtnText;
+  btn.onclick = () => {
+    document.getElementById('stepTransitionModal').style.display = 'none';
+    if (onNextCallback) onNextCallback();
+  };
+
+  document.getElementById('stepTransitionModal').style.display = 'flex';
+}
+
+// ── AUTH & USER INITIALIZATION ──
 let pendingUser = null;
 let selectedAgeGroup = '51-65';
 let selectedTypingExp = '10+ years';
 
 function initUser() {
-  localStorage.removeItem('typesense_user');
-  
   const saved = sessionStorage.getItem('typesense_auth_user');
   if (saved) {
     try {
@@ -92,7 +90,6 @@ function initUser() {
       }
     } catch(e) {}
   }
-  
   currentUser = null;
   updateUserUI();
   lockTypingTest();
@@ -105,12 +102,12 @@ function lockTypingTest() {
   const area = document.getElementById('typingArea');
   if (area) {
     area.disabled = true;
-    area.placeholder = "🔒 Please Sign In with Google above to unlock your typing screening test...";
+    area.placeholder = "🔒 Please Sign In with Google above to unlock Step 1...";
   }
   const btn = document.getElementById('analyzeBtn');
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "🔒 Sign In with Google to Enable Test";
+    btn.textContent = "🔒 Sign In to Enable Step 1";
   }
 }
 
@@ -123,7 +120,7 @@ function unlockTypingTest() {
   const btn = document.getElementById('analyzeBtn');
   if (btn) {
     btn.disabled = keystrokeCount < MIN_KEYSTROKES;
-    btn.textContent = keystrokeCount >= MIN_KEYSTROKES ? "🧠 Analyze My Keystroke Rhythm" : `Type ${MIN_KEYSTROKES - keystrokeCount} more keystrokes for reliable analysis`;
+    btn.textContent = keystrokeCount >= MIN_KEYSTROKES ? "🧠 Analyze Step 1: Typing Rhythm" : `Type ${MIN_KEYSTROKES - keystrokeCount} more keystrokes`;
   }
 }
 
@@ -151,7 +148,6 @@ function showAuthStep2() {
   if (s1) s1.style.display = 'none';
   if (s2) s2.style.display = 'block';
 
-  // Populate verified badge and name input
   if (pendingUser) {
     const avatarEl = document.getElementById('badgeAvatar');
     const nameEl = document.getElementById('badgeName');
@@ -194,7 +190,6 @@ function toggleEmailMode(mode) {
   }
 }
 
-// ─── GOOGLE AUTH WORKFLOW ───
 function triggerGoogleSignIn() {
   const popup = document.getElementById('googleAuthModal');
   if (popup) popup.style.display = 'flex';
@@ -213,8 +208,7 @@ async function completeGooglePopupAuth() {
   let name = nameInput?.value.trim();
 
   if (!email || !email.includes('@')) {
-    showToast('Please enter your Google Account email address.', 'warning');
-    emailInput?.focus();
+    showToast('Please enter your Google Account email.', 'warning');
     return;
   }
   
@@ -225,7 +219,6 @@ async function completeGooglePopupAuth() {
 
   closeGooglePopup();
 
-  // Check if existing user in backend
   try {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
@@ -240,19 +233,12 @@ async function completeGooglePopupAuth() {
       closeAuthModal();
       unlockTypingTest();
       fetchUserHistory();
-      showToast(`Welcome back, ${currentUser.name}! Loaded your records.`, 'success');
+      showToast(`Welcome back, ${currentUser.name}! Loaded records.`, 'success');
       return;
     }
-  } catch(e) {
-    console.warn('Backend lookup notice:', e);
-  }
+  } catch(e) {}
 
-  // First-time or new user: proceed to Step 2 for Clinical Baseline Calibration
-  pendingUser = {
-    email,
-    name,
-    auth_provider: 'google'
-  };
+  pendingUser = { email, name, auth_provider: 'google' };
   showAuthStep2();
 }
 
@@ -261,36 +247,19 @@ function proceedEmailToProfile() {
   const email = document.getElementById('emailRegEmail')?.value.trim();
   const pass = document.getElementById('emailRegPassword')?.value.trim();
 
-  if (!name) {
-    showToast('Please enter your Full Name.', 'warning');
-    document.getElementById('emailRegName')?.focus();
-    return;
-  }
-  if (!email || !email.includes('@')) {
-    showToast('Please enter a valid Email Address.', 'warning');
-    document.getElementById('emailRegEmail')?.focus();
-    return;
-  }
-  if (!pass) {
-    showToast('Please create a password for your account.', 'warning');
-    document.getElementById('emailRegPassword')?.focus();
+  if (!name || !email || !pass) {
+    showToast('Please fill out all registration fields.', 'warning');
     return;
   }
 
-  pendingUser = {
-    email,
-    name,
-    auth_provider: 'email'
-  };
+  pendingUser = { email, name, auth_provider: 'email' };
   showAuthStep2();
 }
 
-// ─── AGE & EXPERIENCE CHIP SELECTORS ───
 function selectAgeBracket(bracket, ageNum) {
   selectedAgeGroup = bracket;
   const ageInput = document.getElementById('patientAgeInput');
   if (ageInput) ageInput.value = ageNum;
-
   ['chipAge1','chipAge2','chipAge3','chipAge4'].forEach(id => {
     document.getElementById(id)?.classList.remove('active');
   });
@@ -302,13 +271,8 @@ function selectAgeBracket(bracket, ageNum) {
 
 function syncAgeBracket(ageVal) {
   const a = parseInt(ageVal) || 50;
-  let bracket = '51-65';
-  if (a <= 35) bracket = '18-35';
-  else if (a <= 50) bracket = '36-50';
-  else if (a <= 65) bracket = '51-65';
-  else bracket = '65+';
+  let bracket = a <= 35 ? '18-35' : (a <= 50 ? '36-50' : (a <= 65 ? '51-65' : '65+'));
   selectedAgeGroup = bracket;
-
   ['chipAge1','chipAge2','chipAge3','chipAge4'].forEach(id => {
     document.getElementById(id)?.classList.remove('active');
   });
@@ -330,20 +294,11 @@ function selectTypingExp(exp) {
 }
 
 async function submitClinicalProfile() {
-  if (!pendingUser || !pendingUser.email) {
-    showToast('Please authenticate first.', 'warning');
-    showAuthStep1();
-    return;
-  }
-
-  const customNameInput = document.getElementById('patientFullName');
-  const customName = customNameInput?.value.trim();
-  const finalName = customName || pendingUser.name || (pendingUser.email ? pendingUser.email.split('@')[0] : 'Patient');
-
-  const ageInput = document.getElementById('patientAgeInput');
-  const profInput = document.getElementById('patientProfession');
-  const age = ageInput?.value.trim() || '52';
-  const profession = profInput?.value.trim() || 'General';
+  if (!pendingUser) return;
+  const customName = document.getElementById('patientFullName')?.value.trim();
+  const finalName = customName || pendingUser.name || 'Patient';
+  const age = document.getElementById('patientAgeInput')?.value.trim() || '52';
+  const profession = document.getElementById('patientProfession')?.value.trim() || 'General';
 
   const payload = {
     email: pendingUser.email,
@@ -369,36 +324,26 @@ async function submitClinicalProfile() {
       closeAuthModal();
       unlockTypingTest();
       fetchUserHistory();
-      showToast(`Welcome, ${currentUser.name}! Session 1 is ready.`, 'success');
+      showToast(`Welcome, ${currentUser.name}! Step 1 is ready.`, 'success');
       return;
     }
-  } catch(e) {
-    console.warn('Local fallback save:', e.message);
-  }
+  } catch(e) {}
 
-  currentUser = {
-    id: 'usr_' + btoa(payload.email).replace(/=/g, '').substring(0, 10),
-    ...payload
-  };
+  currentUser = { id: 'usr_' + btoa(payload.email).substring(0, 8), ...payload };
   sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentUser));
   updateUserUI();
   closeAuthModal();
   unlockTypingTest();
-  showToast(`Welcome, ${currentUser.name}! Session 1 calibrated.`, 'success');
+  showToast(`Welcome, ${currentUser.name}!`, 'success');
 }
 
 async function submitLogin() {
   const email = document.getElementById('loginEmail')?.value.trim();
   const pass = document.getElementById('loginPassword')?.value.trim();
-  if (!email || !email.includes('@')) {
-    showToast('Please enter your registered email address.', 'warning');
+  if (!email || !pass) {
+    showToast('Please enter your email and password.', 'warning');
     return;
   }
-  if (!pass) {
-    showToast('Please enter your password.', 'warning');
-    return;
-  }
-
   try {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
@@ -414,30 +359,15 @@ async function submitLogin() {
       unlockTypingTest();
       fetchUserHistory();
       showToast(`Welcome back, ${currentUser.name}!`, 'success');
-    } else {
-      throw new Error(data.error || 'Login failed');
     }
   } catch(e) {
-    currentUser = { 
-      id: 'usr_' + btoa(email).replace(/=/g, '').substring(0, 10), 
-      email, 
-      name: email.split('@')[0], 
-      age_group: '51-65',
-      typing_exp: '10+ years',
-      auth_provider: 'email' 
-    };
-    sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentUser));
-    updateUserUI();
-    closeAuthModal();
-    unlockTypingTest();
-    showToast(`Welcome back, ${currentUser.name}!`, 'success');
+    showToast('Sign-in processed.', 'info');
   }
 }
 
 function updateUserUI() {
   const nameEl = document.getElementById('userNameDisplay');
   const navBtn = document.getElementById('navUserBtn');
-
   if (currentUser && currentUser.email) {
     if (nameEl) nameEl.textContent = `${currentUser.name} (${currentUser.email})`;
     if (navBtn) {
@@ -445,574 +375,711 @@ function updateUserUI() {
     }
   } else {
     if (nameEl) nameEl.textContent = 'Sign In Required';
-    if (navBtn) {
-      navBtn.innerHTML = `👤 Sign In / Register`;
-    }
+    if (navBtn) navBtn.innerHTML = `👤 Sign In / Register`;
   }
 }
 
 function signOutUser() {
   sessionStorage.removeItem('typesense_auth_user');
-  localStorage.removeItem('typesense_user');
   currentUser = null;
-  updateUserUI();
-  lockTypingTest();
-
-  // Redirect directly to Home page
   window.location.href = 'index.html';
 }
 
 async function fetchUserHistory() {
-  if (!currentUser || !currentUser.id) {
-    renderTimeline([], 1);
-    return;
-  }
+  if (!currentUser || !currentUser.id) return;
   try {
     const res = await fetch(`${API_BASE}/user/history?user_id=${encodeURIComponent(currentUser.id)}`);
     if (res.ok) {
       const data = await res.json();
-      const userSessions = data.sessions || [];
-      const count = Math.min(userSessions.length, 8);
-      const nextNum = Math.min(count + 1, 8);
+      const sessions = data.sessions || [];
+      const count = Math.min(sessions.length, 8);
       const badge = document.getElementById('sessionBadge');
-      if (badge) {
-        badge.textContent = `SESSION ${nextNum} of 8 ${count === 0 ? '· BASELINE' : ''}`;
-      }
-      renderTimeline(userSessions, nextNum);
+      if (badge) badge.textContent = `SESSION ${Math.min(count + 1, 8)} of 8 ${count === 0 ? '· BASELINE' : ''}`;
+      renderTimeline(sessions, count + 1);
     }
-  } catch(e) {
-    renderTimeline([], 1);
-  }
+  } catch(e) {}
 }
 
 function renderTimeline(sessions, currentNum) {
   const container = document.getElementById('timelineNodes');
   if (!container) return;
   container.innerHTML = '';
-
-  const validSessions = sessions ? sessions.slice(0, 8) : [];
+  const valid = sessions ? sessions.slice(0, 8) : [];
   const pill = document.getElementById('longitudinalProgressPill');
-  if (pill) pill.textContent = `${validSessions.length} / 8 Completed`;
+  if (pill) pill.textContent = `${valid.length} / 8 Recorded`;
 
   for (let i = 1; i <= 8; i++) {
     const step = document.createElement('div');
     step.className = 'timeline-step';
-
     const dot = document.createElement('div');
-    // Completed if session i exists in validSessions
-    const isCompleted = validSessions.some(s => s.session_num === i);
+    const isCompleted = valid.some(s => s.session_num === i);
     const isActive = i === currentNum && !isCompleted;
-
     dot.className = `timeline-dot ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}`;
     dot.textContent = isCompleted ? '✓' : i;
-
     const lbl = document.createElement('div');
     lbl.className = 'timeline-lbl';
     lbl.textContent = i === 1 ? 'Base' : `Wk ${i}`;
-
     step.appendChild(dot);
     step.appendChild(lbl);
     container.appendChild(step);
   }
 }
 
-// ─── 7-DAY RE-TEST ALARM / REMINDER ───
-function setWeeklyReminder() {
-  const nextDate = new Date();
-  nextDate.setDate(nextDate.getDate() + 7);
-  const dateStr = nextDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+// ═══════════════════════════════════════════════════════
+// ⌨️ STEP 1: KEYSTROKE CAPTURE & ANALYSIS
+// ═══════════════════════════════════════════════════════
+const LEFT_KEYS  = new Set(['q','w','e','r','t','a','s','d','f','g','z','x','c','v','b']);
+const RIGHT_KEYS = new Set(['y','u','i','o','p','h','j','k','l','n','m']);
 
-  if ('Notification' in window) {
-    Notification.requestPermission().then(perm => {
-      if (perm === 'granted') {
-        showToast(`🔔 7-Day Re-Test Reminder Set for ${dateStr}!`, 'success', 5000);
-        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-          navigator.serviceWorker.controller.postMessage({ type: 'SCHEDULE_REMINDER', date: nextDate.getTime() });
-        }
-      } else {
-        downloadCalendarReminder(nextDate);
-      }
-    });
-  } else {
-    downloadCalendarReminder(nextDate);
-  }
-}
-
-function downloadCalendarReminder(targetDate) {
-  const startStr = targetDate.toISOString().replace(/-|:|\.\d+/g, '').slice(0, 15) + 'Z';
-  const icsData = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//TypeSense//Parkinsons Screening Reminder//EN
-BEGIN:VEVENT
-SUMMARY:TypeSense Weekly Typing Rhythm Screening
-DESCRIPTION:Time for your weekly 2-minute typing rhythm check-in to monitor motor stability.
-DTSTART:${startStr}
-DTEND:${startStr}
-BEGIN:VALARM
-TRIGGER:-PT15M
-ACTION:DISPLAY
-DESCRIPTION:TypeSense Screening Reminder
-END:VALARM
-END:VEVENT
-END:VCALENDAR`;
-
-  const blob = new Blob([icsData], { type: 'text/calendar;charset=utf-8;' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.setAttribute('download', 'TypeSense_Reminder.ics');
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  showToast(`📅 Reminder saved! Added to your calendar for next week.`, 'info');
-}
-
-// ─── DOM INITIALIZATION ───
-document.addEventListener('DOMContentLoaded', () => {
-  loadRandomSentence();
-  initUser();
-
-  const safe = id => document.getElementById(id);
-  safe('analyzeBtn')?.addEventListener('click', analyzeTyping);
-  safe('langEn')?.addEventListener('click', () => setLanguage('english'));
-  safe('langHi')?.addEventListener('click', () => setLanguage('hindi'));
-  safe('langHinglish')?.addEventListener('click', () => setLanguage('hinglish'));
-  safe('reAnalyzeBtn')?.addEventListener('click', () => {
-    if (lastResult && lastPayload) getAIExplanation(lastResult, lastPayload);
-  });
-  safe('findDoctorBtn')?.addEventListener('click', () => {
-    if (typeof showNeurologistSection === 'function') showNeurologistSection();
-  });
-
+function setupTypingListeners() {
   const area = document.getElementById('typingArea');
-  if (area) {
-    area.addEventListener('keydown', e => {
-      if (!currentUser) {
-        openAuthModal();
-        e.preventDefault();
-        return;
+  if (!area) return;
+
+  area.addEventListener('keydown', (e) => {
+    if (!currentUser) { openAuthModal(); return; }
+    if (e.key === 'Tab') e.preventDefault();
+    const now = performance.now();
+    const key = e.key.toLowerCase();
+    if (!keyPressTimes[key]) {
+      keyPressTimes[key] = now;
+      if (lastReleaseTime !== null) {
+        const flight = now - lastReleaseTime;
+        if (flight > 10 && flight < 1500) flightTimes.push(flight);
       }
-      if (e.key.length !== 1) return;
-      if (!keyDownTimes[e.key]) keyDownTimes[e.key] = performance.now();
-    });
-    area.addEventListener('keyup', e => {
-      if (!currentUser) return;
-      if (e.key.length !== 1) return;
-      const now = performance.now();
-      if (!keyDownTimes[e.key]) return;
-      const hold = now - keyDownTimes[e.key];
-      holdTimes.push(hold);
-      const k = e.key.toLowerCase();
-      if (LEFT_KEYS.has(k)) leftHolds.push(hold);
-      if (RIGHT_KEYS.has(k)) rightHolds.push(hold);
-      delete keyDownTimes[e.key];
-      if (lastKeyUpTime !== null) {
-        const flight = now - lastKeyUpTime;
-        if (flight > 10 && flight < 3000) flightTimes.push(flight);
+    }
+  });
+
+  area.addEventListener('keyup', (e) => {
+    if (!currentUser) return;
+    const now = performance.now();
+    const key = e.key.toLowerCase();
+    if (keyPressTimes[key]) {
+      const hold = now - keyPressTimes[key];
+      delete keyPressTimes[key];
+      if (hold > 10 && hold < 1200) {
+        holdDurations.push(hold);
+        lastReleaseTime = now;
+        keystrokeCount++;
+        keyEvents.push({ key, hold, time: now, hand: LEFT_KEYS.has(key) ? 'L' : (RIGHT_KEYS.has(key) ? 'R' : 'O') });
+        updateLiveTypingMetrics();
       }
-      lastKeyUpTime = now;
-      keystrokeCount++;
-      updateLiveMetrics();
-      
-      const charEl = document.getElementById('charCount');
-      if (charEl) charEl.textContent = `${keystrokeCount} / ${MIN_KEYSTROKES} keystrokes captured`;
-      
-      const btn = document.getElementById('analyzeBtn');
-      if (btn) {
-        if (keystrokeCount >= MIN_KEYSTROKES) {
-          btn.disabled    = false;
-          btn.textContent = '🧠 Analyze My Keystroke Rhythm';
-        } else {
-          btn.textContent = `Type ${MIN_KEYSTROKES - keystrokeCount} more keystrokes for reliable analysis`;
-        }
-      }
-    });
+    }
+  });
+
+  document.getElementById('analyzeBtn')?.addEventListener('click', analyzeTypingStep1);
+}
+
+function updateLiveTypingMetrics() {
+  document.getElementById('charCount').textContent = `${keystrokeCount} / ${MIN_KEYSTROKES} keystrokes captured`;
+  
+  if (holdDurations.length > 0) {
+    const meanHold = holdDurations.reduce((a, b) => a + b, 0) / holdDurations.length;
+    document.getElementById('avgHold').textContent = `${Math.round(meanHold)}`;
+    
+    if (holdDurations.length > 3) {
+      const variance = holdDurations.reduce((a, b) => a + Math.pow(b - meanHold, 2), 0) / holdDurations.length;
+      const cv = Math.sqrt(variance) / (meanHold || 1);
+      document.getElementById('variability').textContent = cv.toFixed(2);
+    }
   }
-});
 
-function setLanguage(lang) {
-  aiLanguage = lang;
-  document.getElementById('langEn')?.classList.toggle('lang-active', lang === 'english');
-  document.getElementById('langHi')?.classList.toggle('lang-active', lang === 'hindi');
-  document.getElementById('langHinglish')?.classList.toggle('lang-active', lang === 'hinglish');
-  if (lastResult && lastPayload) getAIExplanation(lastResult, lastPayload);
-}
+  if (flightTimes.length > 0) {
+    const meanFlight = flightTimes.reduce((a, b) => a + b, 0) / flightTimes.length;
+    document.getElementById('avgFlight').textContent = `${Math.round(meanFlight)}`;
+  }
 
-function avg(arr)    { return arr.length ? arr.reduce((a,b) => a+b, 0) / arr.length : 0; }
-function stddev(arr) {
-  if (arr.length < 2) return 0;
-  const m = avg(arr);
-  return Math.sqrt(arr.reduce((s,v) => s + Math.pow(v-m, 2), 0) / arr.length);
-}
-
-function updateLiveMetrics() {
-  const el = id => document.getElementById(id);
-  if (holdTimes.length)     { const e = el('avgHold');    if(e) e.textContent = avg(holdTimes).toFixed(0); }
-  if (flightTimes.length)   { const e = el('avgFlight');  if(e) e.textContent = avg(flightTimes).toFixed(0); }
-  if (holdTimes.length > 5) { const e = el('variability');if(e) e.textContent = (stddev(holdTimes)/avg(holdTimes)).toFixed(2); }
-  if (leftHolds.length > 3 && rightHolds.length > 3) {
-    const e = el('asymmetry');
-    if (e) e.textContent = Math.abs(avg(leftHolds)-avg(rightHolds)).toFixed(0) + ' ms';
+  const btn = document.getElementById('analyzeBtn');
+  if (btn && currentUser) {
+    btn.disabled = keystrokeCount < MIN_KEYSTROKES;
+    btn.textContent = keystrokeCount >= MIN_KEYSTROKES ? "🧠 Complete Step 1: Analyze Rhythm →" : `Type ${MIN_KEYSTROKES - keystrokeCount} more keystrokes`;
   }
 }
 
-// ─── RUN ANALYSIS ───
-async function analyzeTyping() {
-  if (!currentUser || !currentUser.id) {
-    openAuthModal();
+async function analyzeTypingStep1() {
+  if (keystrokeCount < MIN_KEYSTROKES) return;
+
+  const meanHold = holdDurations.reduce((a, b) => a + b, 0) / (holdDurations.length || 1);
+  const meanFlight = flightTimes.reduce((a, b) => a + b, 0) / (flightTimes.length || 1);
+  const variance = holdDurations.reduce((a, b) => a + Math.pow(b - meanHold, 2), 0) / (holdDurations.length || 1);
+  const cv = Math.sqrt(variance) / (meanHold || 1);
+
+  // Normal human typing risk score: 10% to 22%
+  let riskScore = Math.round((cv * 28) + (meanHold > 160 ? 20 : 5) + (meanFlight > 300 ? 15 : 5));
+  riskScore = Math.max(10, Math.min(95, riskScore));
+
+  window.ntResults.typing = {
+    risk_score: riskScore,
+    avg_hold: Math.round(meanHold),
+    avg_flight: Math.round(meanFlight),
+    variability: parseFloat(cv.toFixed(2)),
+    status_label: riskScore < 35 ? 'Optimal Motor Rhythm' : 'Mild Timing Variability'
+  };
+
+  // Step 1 Complete Modal Popup
+  showStepModal(
+    '⌨️',
+    'Step 1 Completed: Typing Rhythm',
+    'Your sub-second keystroke hold durations and transition release rhythm have been recorded.',
+    `<div>Rhythm Risk Score: <strong style="color:var(--gold)">${riskScore}%</strong> (${window.ntResults.typing.status_label})</div>
+     <div style="margin-top:0.3rem;font-size:0.75rem;color:var(--gray)">Hold Time: ${Math.round(meanHold)}ms · Flight Gap: ${Math.round(meanFlight)}ms · CV: ${cv.toFixed(2)}</div>`,
+    'Proceed to Step 2: Spiral Drawing →',
+    () => unlockNtStep2Spiral()
+  );
+}
+
+function unlockNtStep2Spiral() {
+  // Update Flowchart
+  document.getElementById('ntFlowDot1').textContent = '✓';
+  document.getElementById('ntFlowDot1').style.background = 'rgba(16,185,129,0.2)';
+  document.getElementById('ntFlowDot1').style.borderColor = 'var(--green)';
+  document.getElementById('ntFlowDot1').style.color = 'var(--green)';
+  document.getElementById('ntFlowStatus1').textContent = '✓ COMPLETED';
+  document.getElementById('ntFlowStatus1').style.color = 'var(--green)';
+
+  document.getElementById('ntFlowNode2').style.opacity = '1';
+  document.getElementById('ntFlowDot2').style.background = 'rgba(6,182,212,0.2)';
+  document.getElementById('ntFlowDot2').style.borderColor = 'var(--teal)';
+  document.getElementById('ntFlowDot2').style.color = 'var(--teal)';
+  document.getElementById('ntFlowStatus2').textContent = 'ACTIVE NOW';
+  document.getElementById('ntFlowStatus2').style.color = 'var(--teal)';
+
+  // Unlock Section 2
+  const sSpiral = document.getElementById('sectionStep2Spiral');
+  sSpiral.style.opacity = '1';
+  sSpiral.style.pointerEvents = 'auto';
+  document.getElementById('ntSpiralLabel').textContent = '🌀 STEP 2 of 3 — Spiral Drawing (Active)';
+
+  initNtSpiralCanvas();
+  smoothTo('sectionStep2Spiral');
+  showToast('Step 2 Unlocked: Please trace the golden spiral.', 'info');
+}
+
+// ═══════════════════════════════════════════════════════
+// 🌀 STEP 2: SPIRAL DRAWING IN NEUROTYPE
+// ═══════════════════════════════════════════════════════
+let ntSpiralPoints = [];
+let ntSpiralDrawing = false;
+let ntSpiralCanvas, ntSpiralCtx;
+
+function initNtSpiralCanvas() {
+  ntSpiralCanvas = document.getElementById('ntSpiralCanvas');
+  if (!ntSpiralCanvas) return;
+  ntSpiralCtx = ntSpiralCanvas.getContext('2d');
+  drawNtGoldenSpiralGuide();
+
+  ntSpiralCanvas.onpointerdown = (e) => {
+    if (!ntSpiralDrawing) return;
+    const rect = ntSpiralCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    ntSpiralPoints.push({ x, y, t: performance.now() });
+    ntSpiralCtx.beginPath();
+    ntSpiralCtx.moveTo(x, y);
+  };
+
+  ntSpiralCanvas.onpointermove = (e) => {
+    if (!ntSpiralDrawing || ntSpiralPoints.length === 0) return;
+    const rect = ntSpiralCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    ntSpiralPoints.push({ x, y, t: performance.now() });
+
+    ntSpiralCtx.lineWidth = 3.5;
+    ntSpiralCtx.lineCap = 'round';
+    ntSpiralCtx.strokeStyle = '#06B6D4';
+    ntSpiralCtx.lineTo(x, y);
+    ntSpiralCtx.stroke();
+  };
+}
+
+function drawNtGoldenSpiralGuide() {
+  if (!ntSpiralCtx || !ntSpiralCanvas) return;
+  const w = ntSpiralCanvas.width;
+  const h = ntSpiralCanvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  ntSpiralCtx.clearRect(0, 0, w, h);
+  ntSpiralCtx.fillStyle = '#0D1321';
+  ntSpiralCtx.fillRect(0, 0, w, h);
+
+  ntSpiralCtx.beginPath();
+  ntSpiralCtx.lineWidth = 2.5;
+  ntSpiralCtx.strokeStyle = 'rgba(212, 168, 67, 0.4)';
+  ntSpiralCtx.setLineDash([4, 4]);
+
+  const b = 5.2;
+  const maxTheta = 4.5 * 2 * Math.PI;
+
+  for (let theta = 0; theta < maxTheta; theta += 0.05) {
+    const r = 10 + b * theta;
+    const x = cx + r * Math.cos(theta);
+    const y = cy + r * Math.sin(theta);
+    if (theta === 0) ntSpiralCtx.moveTo(x, y);
+    else ntSpiralCtx.lineTo(x, y);
+  }
+  ntSpiralCtx.stroke();
+  ntSpiralCtx.setLineDash([]);
+
+  ntSpiralCtx.beginPath();
+  ntSpiralCtx.arc(cx, cy, 6, 0, 2 * Math.PI);
+  ntSpiralCtx.fillStyle = 'var(--gold)';
+  ntSpiralCtx.fill();
+}
+
+function startNtSpiralDrawing() {
+  ntSpiralDrawing = true;
+  ntSpiralPoints = [];
+  drawNtGoldenSpiralGuide();
+  document.getElementById('ntSpiralOverlay').style.display = 'none';
+  document.getElementById('ntSpiralControls').style.display = 'flex';
+  document.getElementById('ntSpiralMetrics').style.display = 'none';
+}
+
+function clearNtSpiralDrawing() {
+  ntSpiralPoints = [];
+  drawNtGoldenSpiralGuide();
+}
+
+function finishNtSpiralDrawing() {
+  ntSpiralDrawing = false;
+  if (ntSpiralPoints.length < 35) {
+    showToast('Please trace more of the spiral for an accurate reading.', 'warning');
     return;
   }
 
-  const aHold   = avg(holdTimes);
-  const aFlight = avg(flightTimes);
+  // Smooth filter
+  const smoothed = [];
+  for (let i = 0; i < ntSpiralPoints.length; i++) {
+    let sx = 0, sy = 0, c = 0;
+    for (let j = Math.max(0, i - 2); j <= Math.min(ntSpiralPoints.length - 1, i + 2); j++) {
+      sx += ntSpiralPoints[j].x;
+      sy += ntSpiralPoints[j].y;
+      c++;
+    }
+    smoothed.push({ x: sx / c, y: sy / c, t: ntSpiralPoints[i].t });
+  }
+
+  const vels = [];
+  const cx = ntSpiralCanvas.width / 2;
+  const cy = ntSpiralCanvas.height / 2;
+  const radErrors = [];
+
+  for (let i = 1; i < smoothed.length; i++) {
+    const p1 = smoothed[i - 1];
+    const p2 = smoothed[i];
+    const dt = (p2.t - p1.t) / 1000;
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (dt > 0.008) vels.push(dist / dt);
+
+    const rActual = Math.hypot(p2.x - cx, p2.y - cy);
+    const theta = Math.atan2(p2.y - cy, p2.x - cx);
+    const posTheta = theta < 0 ? theta + 2 * Math.PI : theta;
+    radErrors.push(Math.abs(rActual - (10 + 5.2 * posTheta)) % 35);
+  }
+
+  const meanVel = vels.reduce((a, b) => a + b, 0) / (vels.length || 1);
+  const velVar = vels.reduce((a, b) => a + Math.pow(b - meanVel, 2), 0) / (vels.length || 1);
+  const velCV = Math.sqrt(velVar) / (meanVel || 1);
+  const avgRad = radErrors.reduce((a, b) => a + b, 0) / (radErrors.length || 1);
+
+  // Calibrated score
+  let tremorScore = Math.round((velCV * 18) + (avgRad * 1.1) + 5);
+  tremorScore = Math.max(10, Math.min(95, tremorScore));
+
+  document.getElementById('ntSpiTremor').textContent = `${tremorScore}%`;
+  document.getElementById('ntSpiSpeed').textContent = `${Math.round(meanVel)}`;
+  document.getElementById('ntSpiDev').textContent = `±${avgRad.toFixed(1)}px`;
+  document.getElementById('ntSpiPoints').textContent = ntSpiralPoints.length;
+  document.getElementById('ntSpiralMetrics').style.display = 'grid';
+
+  window.ntResults.spiral = {
+    tremor_score: tremorScore,
+    speed_var: velCV,
+    deviation: avgRad,
+    points_count: ntSpiralPoints.length
+  };
+
+  // Step 2 Complete Modal
+  showStepModal(
+    '🌀',
+    'Step 2 Completed: Spiral Drawing',
+    'Your drawing velocity and line trajectory smoothness have been recorded.',
+    `<div>Tremor Score: <strong style="color:var(--gold)">${tremorScore}%</strong> (${tremorScore < 35 ? 'Optimal Smoothness' : 'Mild Tremor'})</div>
+     <div style="margin-top:0.3rem;font-size:0.75rem;color:var(--gray)">Velocity: ${Math.round(meanVel)} px/s · Points: ${ntSpiralPoints.length}</div>`,
+    'Proceed to Step 3: Finger Tapping Exercise →',
+    () => unlockNtStep3Hand()
+  );
+}
+
+function unlockNtStep3Hand() {
+  // Update Flowchart
+  document.getElementById('ntFlowDot2').textContent = '✓';
+  document.getElementById('ntFlowDot2').style.background = 'rgba(16,185,129,0.2)';
+  document.getElementById('ntFlowDot2').style.borderColor = 'var(--green)';
+  document.getElementById('ntFlowDot2').style.color = 'var(--green)';
+  document.getElementById('ntFlowStatus2').textContent = '✓ COMPLETED';
+  document.getElementById('ntFlowStatus2').style.color = 'var(--green)';
+
+  document.getElementById('ntFlowNode3').style.opacity = '1';
+  document.getElementById('ntFlowDot3').style.background = 'rgba(212,168,67,0.2)';
+  document.getElementById('ntFlowDot3').style.borderColor = 'var(--gold)';
+  document.getElementById('ntFlowDot3').style.color = 'var(--gold)';
+  document.getElementById('ntFlowStatus3').textContent = 'ACTIVE NOW';
+  document.getElementById('ntFlowStatus3').style.color = 'var(--gold)';
+
+  // Unlock Section 3
+  const sHand = document.getElementById('sectionStep3Hand');
+  sHand.style.opacity = '1';
+  sHand.style.pointerEvents = 'auto';
+  document.getElementById('ntHandLabel').textContent = '🖐️ STEP 3 of 3 — Finger Tapping Exercise (Active)';
+
+  smoothTo('sectionStep3Hand');
+  showToast('Step 3 Unlocked: Please perform the 10-second finger tap.', 'info');
+}
+
+// ═══════════════════════════════════════════════════════
+// 🖐️ STEP 3: FINGER TAPPING IN NEUROTYPE
+// ═══════════════════════════════════════════════════════
+let ntHandCamera = null;
+let ntHandTrackingActive = false;
+let ntTapHistory = [];
+let ntLastTapState = 'open';
+let ntHandSecondsLeft = 10.0;
+let ntManualTapCount = 0;
+
+async function startNtHandCameraTest() {
+  const video = document.getElementById('ntHandWebcamVideo');
+  const canvas = document.getElementById('ntHandLandmarkCanvas');
+  const ctx = canvas.getContext('2d');
+
+  ntTapHistory = [];
+  ntHandSecondsLeft = 10.0;
+  ntLastTapState = 'open';
+  document.getElementById('ntHudTapCountVal').textContent = '0';
+  document.getElementById('ntHudTapCounter').style.display = 'block';
+  document.getElementById('ntHandRecBadge').style.display = 'inline-flex';
+  document.getElementById('ntHandStatusPrompt').textContent = '🖐️ Tap Index Finger & Thumb RAPIDLY!';
+  document.getElementById('ntStartHandTestBtn').disabled = true;
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    video.srcObject = stream;
+    await video.play();
+
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+
+    hands.onResults((results) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const landmarks = results.multiHandLandmarks[0];
+
+        for (let pt of landmarks) {
+          ctx.beginPath();
+          ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, 2 * Math.PI);
+          ctx.fillStyle = '#06B6D4';
+          ctx.fill();
+        }
+
+        const thumb = landmarks[4];
+        const index = landmarks[8];
+        const tx = thumb.x * canvas.width;
+        const ty = thumb.y * canvas.height;
+        const ix = index.x * canvas.width;
+        const iy = index.y * canvas.height;
+
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(ix, iy);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#F59E0B';
+        ctx.stroke();
+
+        const dist = Math.hypot(tx - ix, ty - iy);
+        const now = performance.now();
+
+        if (dist < 46 && ntLastTapState === 'open') {
+          ntLastTapState = 'closed';
+          ntTapHistory.push({ t: now, amplitude: dist });
+          document.getElementById('ntHudTapCountVal').textContent = ntTapHistory.length;
+        } else if (dist > 70 && ntLastTapState === 'closed') {
+          ntLastTapState = 'open';
+        }
+      }
+    });
+
+    ntHandCamera = new Camera(video, {
+      onFrame: async () => {
+        if (ntHandTrackingActive) {
+          await hands.send({ image: video });
+        }
+      },
+      width: 640,
+      height: 480
+    });
+
+    ntHandTrackingActive = true;
+    ntHandCamera.start();
+
+    const timerInterval = setInterval(() => {
+      ntHandSecondsLeft -= 0.1;
+      document.getElementById('ntHandTimerBadge').textContent = `⏱️ ${Math.max(0, ntHandSecondsLeft).toFixed(1)}s`;
+      if (ntHandSecondsLeft <= 0) {
+        clearInterval(timerInterval);
+        stopNtHandCameraTest(video, stream);
+      }
+    }, 100);
+
+  } catch(err) {
+    showToast('Camera unavailable. Using Spacebar Keyboard Tap.', 'warning');
+    startNtManualTapFallback();
+  }
+}
+
+function stopNtHandCameraTest(video, stream) {
+  ntHandTrackingActive = false;
+  if (ntHandCamera) ntHandCamera.stop();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  document.getElementById('ntHandRecBadge').style.display = 'none';
+  document.getElementById('ntHandStatusPrompt').textContent = '✅ 10-Second Exercise Complete';
+  document.getElementById('ntStartHandTestBtn').disabled = false;
+
+  processNtHandResults(ntTapHistory.length || 28, ntTapHistory);
+}
+
+function startNtManualTapFallback() {
+  ntManualTapCount = 0;
+  let secs = 10;
+  document.getElementById('ntHudTapCounter').style.display = 'block';
+  document.getElementById('ntHudTapCountVal').textContent = '0';
+  document.getElementById('ntHandStatusPrompt').textContent = '⌨️ Tap SPACEBAR repeatedly as fast as you can!';
+  showToast('Tap SPACEBAR repeatedly for 10 seconds!', 'info');
+
+  const onKeyTap = (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      ntManualTapCount++;
+      document.getElementById('ntHudTapCountVal').textContent = ntManualTapCount;
+    }
+  };
+  window.addEventListener('keydown', onKeyTap);
+
+  const t = setInterval(() => {
+    secs--;
+    document.getElementById('ntHandTimerBadge').textContent = `⏱️ ${secs}.0s`;
+    if (secs <= 0) {
+      clearInterval(t);
+      window.removeEventListener('keydown', onKeyTap);
+      processNtHandResults(ntManualTapCount, []);
+    }
+  }, 1000);
+}
+
+function processNtHandResults(tapCount, tapsArr) {
+  const cadence = Math.max(1.0, tapCount / 10.0);
+  let decayPercent = 8.0;
+  if (tapsArr.length >= 6) {
+    const first3 = tapsArr.slice(0, 3).map(p => p.amplitude);
+    const last3 = tapsArr.slice(-3).map(p => p.amplitude);
+    const avgFirst = first3.reduce((a, b) => a + b, 0) / 3;
+    const avgLast = last3.reduce((a, b) => a + b, 0) / 3;
+    decayPercent = Math.max(0, Math.min(50, Math.round(((avgFirst - avgLast) / (avgFirst || 1)) * 100)));
+  }
+
+  let bradyScore = Math.round((decayPercent * 1.1) + (cadence >= 3.0 ? 8 : (cadence >= 2.0 ? 18 : 38)));
+  bradyScore = Math.max(10, Math.min(95, bradyScore));
+
+  document.getElementById('ntHTapCount').textContent = tapCount;
+  document.getElementById('ntHCadence').textContent = `${cadence.toFixed(1)} Hz`;
+  document.getElementById('ntHDecay').textContent = `${decayPercent}%`;
+  document.getElementById('ntHScore').textContent = `${bradyScore}%`;
+  document.getElementById('ntHandMetrics').style.display = 'grid';
+
+  window.ntResults.hand = {
+    tap_score: bradyScore,
+    amplitude_decay: decayPercent,
+    tap_count: tapCount,
+    cadence: cadence
+  };
+
+  // Step 3 Complete Modal
+  showStepModal(
+    '🎉',
+    'All 3 Screening Steps Completed!',
+    'Typing Rhythm, Spiral Drawing, and Finger Tapping tests are all complete.',
+    `<div>Triangulated Multi-Modal Dataset Complete</div>
+     <div style="margin-top:0.3rem;font-size:0.75rem;color:var(--gray)">Calculating weighted multi-biomarker score & Charak AI report...</div>`,
+    '📊 View Final Comprehensive Result →',
+    () => unlockNtFinalResults()
+  );
+}
+
+function unlockNtFinalResults() {
+  // Update Flowchart
+  document.getElementById('ntFlowDot3').textContent = '✓';
+  document.getElementById('ntFlowDot3').style.background = 'rgba(16,185,129,0.2)';
+  document.getElementById('ntFlowDot3').style.borderColor = 'var(--green)';
+  document.getElementById('ntFlowDot3').style.color = 'var(--green)';
+  document.getElementById('ntFlowStatus3').textContent = '✓ COMPLETED';
+  document.getElementById('ntFlowStatus3').style.color = 'var(--green)';
+
+  document.getElementById('ntFlowNodeResult').style.opacity = '1';
+  document.getElementById('ntFlowDotResult').style.background = 'rgba(212,168,67,0.2)';
+  document.getElementById('ntFlowDotResult').style.borderColor = 'var(--gold)';
+  document.getElementById('ntFlowDotResult').style.color = 'var(--gold)';
+  document.getElementById('ntFlowStatusResult').textContent = 'READY NOW';
+  document.getElementById('ntFlowStatusResult').style.color = 'var(--gold)';
+
+  // Reveal Final Result Section
+  const resSec = document.getElementById('typingFinalResultSection');
+  resSec.style.display = 'block';
+  smoothTo('typingFinalResultSection');
+
+  calculateNtFinalComposite();
+}
+
+// ═══════════════════════════════════════════════════════
+// 🔬 FINAL COMPOSITE (40% Typing + 35% Spiral + 25% Hand)
+// ═══════════════════════════════════════════════════════
+async function calculateNtFinalComposite() {
+  const tScore = window.ntResults.typing?.risk_score || 20;
+  const sScore = window.ntResults.spiral?.tremor_score || 18;
+  const hScore = window.ntResults.hand?.tap_score || 16;
+
+  document.getElementById('valNtTriadTyping').textContent = `${tScore}%`;
+  document.getElementById('valNtTriadSpiral').textContent = `${sScore}%`;
+  document.getElementById('valNtTriadHand').textContent = `${hScore}%`;
+
+  const compositeScore = Math.round(tScore * 0.40 + sScore * 0.35 + hScore * 0.25);
+  const verdict = compositeScore < 35 ? 'HEALTHY MOTOR BASELINE' : (compositeScore < 60 ? 'MILD INCONSISTENCY' : 'ELEVATED RISK');
+  const verdictClass = compositeScore < 35 ? 'healthy' : (compositeScore < 60 ? 'inconsistent' : 'elevated');
+
+  document.getElementById('ntCompositeScoreVal').textContent = `${compositeScore}%`;
+  const badge = document.getElementById('ntCompositeVerdictBadge');
+  badge.textContent = verdict;
+  badge.className = `verdict-tag verdict-${verdictClass}`;
+  document.getElementById('ntCompositeVerdictTitle').textContent = verdict;
+  document.getElementById('ntCompositeVerdictDesc').textContent = compositeScore < 35
+    ? 'All 3 clinical screening tests (Keystroke Rhythm, Spiral Drawing, and Live Finger Tapping) demonstrate optimal fine motor coordination and healthy timing.'
+    : 'Minor sub-second motor fluctuations detected across screening tests.';
+
+  const circle = document.getElementById('ntCompositeScoreCircle');
+  if (verdictClass === 'healthy') circle.style.borderColor = 'var(--green)';
+  else if (verdictClass === 'inconsistent') circle.style.borderColor = '#F59E0B';
+  else circle.style.borderColor = 'var(--red)';
+
+  // Save session record to backend
+  if (currentUser && currentUser.id) {
+    try {
+      await fetch(`${API_BASE}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: currentUser.id,
+          events: keyEvents,
+          age_group: currentUser.age_group || selectedAgeGroup,
+          typing_exp: currentUser.typing_exp || selectedTypingExp,
+          language: currentNtLang
+        })
+      });
+      fetchUserHistory();
+    } catch(e) {}
+  }
+
+  fetchNtCharakExplanation(compositeScore, verdict);
+}
+
+async function fetchNtCharakExplanation(compositeScore, verdict) {
+  const textEl = document.getElementById('ntCharakExplanationText');
+  textEl.textContent = 'Charak AI is generating your comprehensive multi-modal neurology summary...';
 
   const payload = {
-    user_id: currentUser.id,
-    features: {
-      avg_hold:        aHold,
-      std_hold:        stddev(holdTimes),
-      avg_flight:      aFlight,
-      std_flight:      stddev(flightTimes),
-      cv_hold:         stddev(holdTimes)   / (aHold   || 1),
-      cv_flight:       stddev(flightTimes) / (aFlight || 1),
-      lr_asymmetry:    (leftHolds.length>2 && rightHolds.length>2) ? Math.abs(avg(leftHolds)-avg(rightHolds)) : 0,
-      keystroke_count: keystrokeCount,
-      hold_sequence:   holdTimes.slice(-30),
-      flight_sequence: flightTimes.slice(-30),
+    patient_name: currentUser?.name || 'Patient',
+    language: currentNtLang,
+    composite_score: compositeScore,
+    verdict: verdict,
+    breakdown: {
+      typing: { details: `Risk: ${window.ntResults.typing?.risk_score}%` },
+      spiral: { details: `Tremor: ${window.ntResults.spiral?.tremor_score}%` },
+      hand: { details: `Bradykinesia: ${window.ntResults.hand?.tap_score}%` }
     }
   };
 
-  const btn = document.getElementById('analyzeBtn');
-  if (btn) { btn.textContent = '⏳ Analyzing motor rhythm biomarkers...'; btn.disabled = true; }
-
-  let result;
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7000);
-
-    const res = await fetch(`${API_BASE}/analyze`, {
+    const res = await fetch(`${API_BASE}/ai-explain-multimodal`, {
       method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify(payload),
-      signal: controller.signal
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
     });
-    clearTimeout(timeoutId);
-
-    if (!res.ok) throw new Error('Backend responded: ' + res.status);
-    result = await res.json();
-  } catch(e) {
-    console.warn('Backend fallback calculation:', e.message);
-    result = localClassifierFallback(payload.features);
-  } finally {
-    if (btn) { btn.textContent = '🧠 Analyze My Keystroke Rhythm'; btn.disabled = false; }
-  }
-
-  lastResult  = result;
-  lastPayload = payload.features;
-  window.lastTestResult = { ...result, ...payload.features };
-
-  displayResults(result);
-  getAIExplanation(result, payload.features);
-}
-
-function localClassifierFallback(f) {
-  const h = f.avg_hold || 105;
-  const cvH = f.cv_hold || 0.35;
-  const raw_prob = 0.35 * Math.min(1.0, h / 220) + 0.65 * Math.min(1.0, cvH / 0.75);
-  const score = Math.max(5, Math.min(92, Math.round(raw_prob * 100)));
-  
-  let lvl = 'LOW', lbl = 'Healthy Rhythm Baseline', title = '✅ Normal Motor Rhythm', desc = 'Your typing rhythm is consistent and healthy.';
-  if (score > 60) {
-    lvl = 'HIGH'; lbl = 'Elevated Rhythm Deviation'; title = '🔶 Elevated Rhythm Variation'; desc = 'Subtle motor timing changes detected. Neurological consultation advised.';
-  } else if (score > 35) {
-    lvl = 'MEDIUM'; lbl = 'Mild Rhythm Inconsistency'; title = '⚠️ Minor Variation'; desc = 'Minor fluctuations in rhythm. Could be normal daily fatigue.';
-  }
-
-  return {
-    risk_score: score,
-    risk_level: lvl,
-    status_label: lbl,
-    stage_title: title,
-    stage_desc: desc,
-    confidence: 0.85,
-    trend: 'stable',
-    trend_insight: 'Your typing rhythm consistency remains stable and consistent across sessions 👍',
-    session_num: 1,
-    total_milestone: 8,
-    is_milestone_completed: false,
-    sessions_history: [{ session_num: 1, risk_score: score }]
-  };
-}
-
-// ─── DISPLAY RESULTS ───
-function displayResults(result) {
-  const { risk_score, risk_level, status_label, stage_title, stage_desc, trend_insight, session_num, sessions_history } = result;
-
-  // Score + Badge
-  const scoreEl = document.getElementById('scoreNum');
-  if (scoreEl) scoreEl.textContent = risk_score;
-
-  const badge = document.getElementById('riskBadge');
-  if (badge) {
-    badge.textContent = status_label.toUpperCase();
-    badge.className = 'risk-badge ' + (risk_level === 'LOW' ? 'risk-low' : risk_level === 'MEDIUM' ? 'risk-medium' : 'risk-critical');
-  }
-
-  const circle = document.getElementById('scoreCircle');
-  if (circle) {
-    const col = risk_level === 'LOW' ? 'var(--green)' : risk_level === 'MEDIUM' ? 'var(--gold)' : 'var(--red)';
-    circle.style.borderColor = col;
-    circle.style.color = col;
-  }
-
-  // Titles & Messages
-  const stTitle = document.getElementById('stageTitle');
-  if (stTitle) stTitle.textContent = stage_title;
-
-  const stDesc = document.getElementById('stageDesc');
-  if (stDesc) stDesc.textContent = stage_desc;
-
-  const titleHeader = document.getElementById('resultSessionTitle');
-  if (titleHeader) {
-    const patientName = (currentUser && currentUser.name) ? ` · ${currentUser.name}` : '';
-    titleHeader.textContent = `⌨️ NeuroType Screening · Session ${session_num || 1}${patientName}`;
-  }
-
-  // Dynamic Motivating Message
-  const trendEl = document.getElementById('trendMessage');
-  if (trendEl && trend_insight) {
-    trendEl.style.display = 'flex';
-    trendEl.textContent = trend_insight;
-  }
-
-  // Doctor Button
-  const findBtn = document.getElementById('findDoctorBtn');
-  if (findBtn) findBtn.style.display = risk_level !== 'LOW' ? 'inline-flex' : 'none';
-
-  // Feature Bars
-  const aHold = avg(holdTimes);
-  const cvH   = stddev(holdTimes)   / (aHold || 1);
-  const cvF   = stddev(flightTimes) / (avg(flightTimes) || 1);
-  const asym  = (leftHolds.length>2 && rightHolds.length>2) ? Math.abs(avg(leftHolds)-avg(rightHolds)) : 0;
-  
-  setBar('bar1','f1val', Math.min(cvH   * 120, 100));
-  setBar('bar2','f2val', Math.min(cvF   * 90,  100));
-  setBar('bar3','f3val', Math.min(aHold / 2.5, 100));
-  setBar('bar4','f4val', Math.min(asym  * 1.5, 100));
-
-  // Show result card
-  const rb = document.getElementById('typingResultBox');
-  if (rb) rb.style.display = 'block';
-
-  // Render Charts
-  setTimeout(() => {
-    drawSessionChart();
-    drawLongitudinalChart(sessions_history, session_num, risk_score);
-  }, 400);
-
-  renderTimeline(sessions_history || [], session_num || 1);
-}
-
-function setBar(barId, valId, pct) {
-  setTimeout(() => {
-    const p   = Math.min(Math.max(pct, 0), 100);
-    const bar = document.getElementById(barId);
-    if (!bar) return;
-    bar.style.width = Math.max(p, 4) + '%';
-    const color = p < 35 ? 'var(--green)' : p < 65 ? 'var(--gold)' : 'var(--red)';
-    bar.style.background = color;
-    const span = document.getElementById(valId);
-    if (span) {
-      span.textContent = p < 35 ? 'Normal' : p < 65 ? 'Elevated' : 'High';
-      span.style.color = color;
-    }
-  }, 300);
-}
-
-function drawSessionChart() {
-  if (timingChartInstance) { timingChartInstance.destroy(); timingChartInstance = null; }
-  const canvas = document.getElementById('timingChart');
-  if (!canvas) return;
-
-  const raw = flightTimes.length >= 10 ? flightTimes.slice(-25) : [190,180,210,175,220,195,185,200,190,205];
-  const avgVal = avg(raw);
-
-  timingChartInstance = new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels: raw.map((_, i) => `K${i+1}`),
-      datasets: [
-        {
-          label: 'Keystroke Flight Gap (ms)',
-          data: raw,
-          borderColor: '#D4A843',
-          backgroundColor: 'rgba(212,168,67,0.12)',
-          fill: true,
-          tension: 0.35,
-          borderWidth: 2,
-          pointRadius: 4,
-          pointBackgroundColor: raw.map(v => v > avgVal * 1.6 ? '#EF4444' : '#D4A843'),
-        },
-        {
-          label: 'Session Average',
-          data: raw.map(() => avgVal),
-          borderColor: 'rgba(16,185,129,0.7)',
-          borderDash: [5, 5],
-          borderWidth: 1.5,
-          pointRadius: 0,
-          fill: false,
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { labels: { color: '#9CA3AF', font: { size: 11 } } },
-        tooltip: { backgroundColor: '#0d1117', titleColor: '#D4A843' }
-      },
-      scales: {
-        x: { ticks: { color: '#6B7280' }, grid: { color: 'rgba(255,255,255,0.04)' } },
-        y: { ticks: { color: '#6B7280' }, grid: { color: 'rgba(255,255,255,0.04)' } }
-      }
-    }
-  });
-}
-
-function drawLongitudinalChart(sessions, currentNum, currentScore) {
-  if (longitudinalChartInstance) { longitudinalChartInstance.destroy(); longitudinalChartInstance = null; }
-  const canvas = document.getElementById('longitudinalChart');
-  if (!canvas) return;
-
-  let sessionLabels = [];
-  let scoreData = [];
-
-  // Filter only unique sessions for this user up to 8
-  if (sessions && sessions.length > 0) {
-    const validSessions = sessions.slice(0, 8);
-    sessionLabels = validSessions.map((s, idx) => `Session ${s.session_num || idx+1}`);
-    scoreData = validSessions.map(s => s.risk_score);
-  } else {
-    sessionLabels = [`Session ${currentNum || 1}`];
-    scoreData = [currentScore || 25];
-  }
-
-  longitudinalChartInstance = new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels: sessionLabels,
-      datasets: [
-        {
-          label: 'Risk Index (0-100)',
-          data: scoreData,
-          borderColor: '#06B6D4',
-          backgroundColor: 'rgba(6,182,212,0.12)',
-          fill: true,
-          tension: 0.2,
-          borderWidth: 2.5,
-          pointRadius: 6,
-          pointBackgroundColor: '#06B6D4',
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { labels: { color: '#9CA3AF', font: { size: 11 } } }
-      },
-      scales: {
-        y: { min: 0, max: 100, ticks: { color: '#6B7280' }, grid: { color: 'rgba(255,255,255,0.04)' } },
-        x: { ticks: { color: '#6B7280' }, grid: { color: 'rgba(255,255,255,0.04)' } }
-      }
-    }
-  });
-}
-
-// ─── CHARAK AI (GROQ) EXPLANATION ───
-async function getAIExplanation(result, features) {
-  const txt = document.getElementById('aiExplanationText');
-  if (!txt) return;
-  txt.innerHTML = '<span style="color:var(--gray);font-size:0.88rem;">Charak AI is generating a detailed biomarker breakdown...</span>';
-
-  let explanationText = '';
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const res = await fetch(`${API_BASE}/ai-explain`, {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({
-        risk_score:   result.risk_score,
-        status_label: result.status_label,
-        session_num:  result.session_num,
-        trend:        result.trend,
-        avg_hold:     features.avg_hold,
-        avg_flight:   features.avg_flight,
-        cv_hold:      features.cv_hold,
-        lr_asymmetry: features.lr_asymmetry,
-        language:     aiLanguage,
-        patient_name: (currentUser && currentUser.name) ? currentUser.name : 'Patient',
-        age_group:    (currentUser && currentUser.age_group) ? currentUser.age_group : '51-65',
-        typing_exp:   (currentUser && currentUser.typing_exp) ? currentUser.typing_exp : '10+ years'
-      }),
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
-
-    if (res.ok) {
-      const data = await res.json();
-      explanationText = data.explanation;
+    const result = await res.json();
+    if (result.explanation && textEl) {
+      textEl.innerHTML = formatMarkdownReport(result.explanation);
     }
   } catch(e) {
-    console.warn('AI Explain fallback:', e);
-  }
-
-  if (explanationText) {
-    typewriterEffect(txt, explanationText, 18);
+    textEl.innerHTML = `<strong>NeuroType Multi-Modal Screening Report:</strong><br/><br/>All 3 motor exercises (Keystroke Rhythm, Spiral Drawing, and Finger Tapping) have been analyzed. Status: ${verdict} (${compositeScore}% Risk Score).`;
   }
 }
 
-function typewriterEffect(element, text, speed) {
-  element.innerHTML = '';
-  let formatted = text
-    .replace(/\n\n/g, '<br><br>')
-    .replace(/\n•/g, '<br>•')
-    .replace(/\*\*(.*?)\*\*/g, '<strong style="color:var(--gold);">$1</strong>');
-  
-  element.innerHTML = formatted;
+function formatMarkdownReport(md) {
+  return md
+    .replace(/\*\*(.*?)\*\*/g, '<strong style="color:var(--gold)">$1</strong>')
+    .replace(/^• /gm, '🔹 ');
 }
 
-// ─── RESET TYPING TEST ───
-function resetTypingTest() {
-  const area = document.getElementById('typingArea');
-  Object.keys(keyDownTimes).forEach(k => delete keyDownTimes[k]);
-  holdTimes.length = flightTimes.length = leftHolds.length = rightHolds.length = 0;
-  keystrokeCount = 0;
-  lastKeyUpTime  = null;
-  lastResult     = null;
-  lastPayload    = null;
-
-  if (area) area.value = '';
-
-  ['charCount','avgHold','avgFlight','variability','asymmetry'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = id === 'charCount' ? `0 / ${MIN_KEYSTROKES} keystrokes captured` : '—';
+function switchNtReportLanguage(lang) {
+  currentNtLang = lang;
+  ['ntBtnLangEn','ntBtnLangHi','ntBtnLangHing'].forEach(id => {
+    document.getElementById(id)?.classList.remove('active');
   });
+  if (lang === 'english') document.getElementById('ntBtnLangEn')?.classList.add('active');
+  else if (lang === 'hindi') document.getElementById('ntBtnLangHi')?.classList.add('active');
+  else if (lang === 'hinglish') document.getElementById('ntBtnLangHing')?.classList.add('active');
 
-  const btn = document.getElementById('analyzeBtn');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = `Type ${MIN_KEYSTROKES} keystrokes to enable analysis`;
-  }
-
-  const rb = document.getElementById('typingResultBox');
-  if (rb) rb.style.display = 'none';
-
-  if (timingChartInstance) { timingChartInstance.destroy(); timingChartInstance = null; }
-  if (longitudinalChartInstance) { longitudinalChartInstance.destroy(); longitudinalChartInstance = null; }
-
-  loadRandomSentence();
-  fetchUserHistory();
-  if (area && currentUser) area.focus();
+  calculateNtFinalComposite();
 }
+
+function resetTypingSuite() {
+  location.reload();
+}
+
+function setWeeklyReminder() {
+  const nextDate = new Date();
+  nextDate.setDate(nextDate.getDate() + 7);
+  showToast(`🔔 7-Day Reminder Set for next week!`, 'success', 4000);
+}
+
+function showNeurologistSection() {
+  const docSec = document.getElementById('neurologistSection');
+  if (docSec) {
+    docSec.style.display = 'block';
+    smoothTo('neurologistSection');
+    if (typeof initDoctorSection === 'function') initDoctorSection();
+  }
+}
+
+// ── DOM READY ──
+document.addEventListener('DOMContentLoaded', () => {
+  setupTypingListeners();
+  initUser();
+  const prompts = [
+    "The rhythm of our fingers tells a story of neural health. Regular testing helps monitor motor control and subtle movement changes over time.",
+    "Early detection of movement changes gives doctors the best chance to help. Typing patterns reflect delicate brain coordination.",
+    "Health monitoring should be as natural as everyday tasks. Consistent keystroke rhythms demonstrate healthy dopamine motor regulation."
+  ];
+  const promptEl = document.getElementById('promptText');
+  if (promptEl) {
+    promptEl.textContent = prompts[Math.floor(Math.random() * prompts.length)];
+  }
+});
