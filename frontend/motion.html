@@ -4,6 +4,9 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>NeuroMotion — Non-Typing Motor Screening Track · TypeSense</title>
+  <link rel="icon" type="image/png" href="icon-192.png"/>
+  <link rel="manifest" href="manifest.json"/>
+  <meta name="theme-color" content="#D4A843"/>
   <link rel="stylesheet" href="style.css"/>
   <link rel="stylesheet" href="tests.css"/>
   <link rel="stylesheet" href="doctors.css"/>
@@ -16,6 +19,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+  <!-- jsPDF for clinical report generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 
@@ -67,10 +72,10 @@
   </div>
   <div class="nav-links">
     <a href="index.html">← Home</a>
-    <a href="typing.html" style="color:var(--gold);">⌨️ Switch to NeuroType (Typing)</a>
+    <a href="typing.html" style="color:var(--gold); font-weight:600;">⌨️ Switch to NeuroType (Typing)</a>
     <a href="#neurologistSection" onclick="event.preventDefault(); showAndInitDoctorSection();">Find Neurologist</a>
   </div>
-  <div id="patientBadgeWrap" style="margin-left: auto; display:flex; align-items:center;">
+  <div class="nav-right" id="patientBadgeWrap">
     <div class="nav-badge" id="patientBadge" style="background:rgba(6,182,212,0.15); color:var(--teal); border:1px solid rgba(6,182,212,0.3);">
       👤 Patient Mode
     </div>
@@ -467,7 +472,14 @@
   TYPESENSE · NEUROMOTION SEQUENTIAL SUITE · ARCHIMEDEAN SPIRAL · MDS-UPDRS 3.4 · VOICE ACOUSTICS
 </footer>
 
+<!-- Persistent PDF Download FAB -->
+<button id="reportFab" class="report-dl-fab" style="display:none;" onclick="openManualReportDownload()" title="Download Clinical Report">
+  📋 Clinical Report
+</button>
+
 <script src="config.js?v=18"></script>
+<script src="streak.js?v=1"></script>
+<script src="report.js?v=1"></script>
 <script src="tests.js?v=18"></script>
 <script src="doctors.js?v=18"></script>
 </body>

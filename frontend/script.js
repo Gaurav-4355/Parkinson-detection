@@ -324,6 +324,7 @@ async function submitClinicalProfile() {
       closeAuthModal();
       unlockTypingTest();
       fetchUserHistory();
+      onUserLoggedIn();
       showToast(`Welcome, ${currentUser.name}! Step 1 is ready.`, 'success');
       return;
     }
@@ -358,6 +359,7 @@ async function submitLogin() {
       closeAuthModal();
       unlockTypingTest();
       fetchUserHistory();
+      onUserLoggedIn();
       showToast(`Welcome back, ${currentUser.name}!`, 'success');
     }
   } catch(e) {
@@ -1080,12 +1082,12 @@ async function calculateNtFinalComposite() {
   renderKeystrokeChart(keyEvents);
   renderNtSpiralChart(ntSpiralPoints);
   renderNtHandChart(ntTapHistory);
-  renderLongitudinalChart([], 1, compositeScore);
+  // Note: longitudinalChart is rendered after session save with real history data below
 
   // Save session record to backend
   if (currentUser && currentUser.id) {
     try {
-      await fetch(`${API_BASE}/analyze`, {
+      const saveRes = await fetch(`${API_BASE}/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1097,8 +1099,43 @@ async function calculateNtFinalComposite() {
           composite_score: compositeScore
         })
       });
-      fetchUserHistory();
-    } catch(e) {}
+
+      // ── Streak & Notification logic ──
+      const histRes = await fetch(`${API_BASE}/user/history?user_id=${encodeURIComponent(currentUser.id)}`);
+      let totalSessions = 1;
+      let allSessions = [];
+      if (histRes.ok) {
+        const hData = await histRes.json();
+        allSessions = hData.sessions || [];
+        totalSessions = Math.min(allSessions.length, 8);
+        renderTimeline(allSessions, totalSessions + 1);
+        // Update longitudinal chart with real data
+        renderLongitudinalChart(allSessions, totalSessions, compositeScore);
+      }
+
+      // Update streak
+      if (typeof checkAndSaveStreak === 'function') {
+        checkAndSaveStreak(totalSessions);
+      }
+
+      // Show FAB after session 3+
+      if (totalSessions >= 3) {
+        const fab = document.getElementById('reportFab');
+        if (fab) fab.style.display = 'flex';
+      }
+
+      // Show 8-session report modal on completion
+      if (totalSessions >= 8) {
+        setTimeout(() => {
+          const aiText = document.getElementById('ntCharakExplanationText')?.innerText || '';
+          if (typeof showReportReadyModal === 'function') {
+            showReportReadyModal(currentUser, allSessions, compositeScore, aiText);
+          }
+          if (typeof spawnConfetti === 'function') spawnConfetti('reportConfetti');
+        }, 2500);
+      }
+
+    } catch(e) { console.warn('Session save error:', e); }
   }
 
   fetchNtCharakExplanation(compositeScore, verdict);
@@ -1526,4 +1563,39 @@ document.addEventListener('DOMContentLoaded', () => {
     currentPromptIndex = Math.floor(Math.random() * TYPING_PROMPTS.length);
     promptEl.textContent = TYPING_PROMPTS[currentPromptIndex];
   }
+
+  // Init streak badge and check pending reminders
+  if (typeof initStreak === 'function') initStreak();
+
+  // Show FAB if user already has 3+ sessions from a previous load
+  try {
+    const savedUser = JSON.parse(sessionStorage.getItem('typesense_auth_user') || '{}');
+    if (savedUser && savedUser.id) {
+      fetch(`${API_BASE}/user/history?user_id=${encodeURIComponent(savedUser.id)}`)
+        .then(r => r.json())
+        .then(d => {
+          const count = (d.sessions || []).length;
+          if (count >= 3) {
+            const fab = document.getElementById('reportFab');
+            if (fab) fab.style.display = 'flex';
+          }
+        }).catch(() => {});
+    }
+  } catch(e) {}
 });
+
+// ── Manual Report Download (from FAB) ──
+function openManualReportDownload() {
+  const aiText = document.getElementById('ntCharakExplanationText')?.innerText || '';
+  const score = window.ntCurrentCompositeScore || 35;
+  if (typeof showReportReadyModal === 'function') {
+    showReportReadyModal(currentUser, [], score, aiText);
+  } else {
+    if (typeof downloadClinicalPDF === 'function') downloadClinicalPDF();
+  }
+}
+
+// ── Request notification permission after login ──
+function onUserLoggedIn() {
+  if (typeof requestNotificationPermission === 'function') requestNotificationPermission();
+}

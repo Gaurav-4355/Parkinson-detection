@@ -1101,6 +1101,20 @@ function switchReportLanguage(lang) {
   calculateFinalComposite();
 }
 
+// ── Manual Report Download (from FAB on NeuroMotion page) ──
+function openManualReportDownload() {
+  const aiText = document.getElementById('motionCharakExplanationText')?.innerText
+    || document.getElementById('ntCharakExplanationText')?.innerText || '';
+  const score = window.ntCurrentCompositeScore || window.motionCompositeScore || 35;
+  // currentPatient is the user object in tests.js
+  const user = currentPatient || null;
+  if (typeof showReportReadyModal === 'function') {
+    showReportReadyModal(user, [], score, aiText);
+  } else {
+    if (typeof downloadClinicalPDF === 'function') downloadClinicalPDF();
+  }
+}
+
 function showStepModal(icon, title, desc, metricsHtml, nextBtnText, onNextCallback) {
   document.getElementById('stepModalIcon').textContent = icon;
   document.getElementById('stepModalTitle').textContent = title;
@@ -1130,3 +1144,27 @@ function triggerDoctorConsult() {
     if (typeof initDoctorSection === 'function') initDoctorSection();
   }
 }
+
+// \u2500\u2500 Notification permission + streak init on NeuroMotion \u2500\u2500
+function onUserLoggedIn() {
+  if (typeof requestNotificationPermission === 'function') requestNotificationPermission();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof initStreak === 'function') initStreak();
+  // Check if FAB should be visible
+  try {
+    const API = window.API_BASE || 'http://127.0.0.1:5000';
+    const saved = JSON.parse(sessionStorage.getItem('typesense_auth_user') || '{}');
+    if (saved && saved.id) {
+      fetch(`${API}/user/history?user_id=${encodeURIComponent(saved.id)}`)
+        .then(r => r.json())
+        .then(d => {
+          if ((d.sessions || []).length >= 3) {
+            const fab = document.getElementById('reportFab');
+            if (fab) fab.style.display = 'flex';
+          }
+        }).catch(() => {});
+    }
+  } catch(e) {}
+});

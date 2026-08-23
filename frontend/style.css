@@ -46,10 +46,18 @@ nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 2.5rem;
-  background: rgba(6,8,16,0.85);
+  padding: 0.85rem 2.2rem;
+  background: rgba(6,8,16,0.92);
   backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border);
+}
+
+.logo-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .logo {
@@ -59,6 +67,106 @@ nav {
   letter-spacing: -0.5px;
 }
 .logo span { color: var(--gold); }
+
+.logo-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--gray);
+  border-left: 1px solid rgba(255,255,255,0.15);
+  padding-left: 0.65rem;
+  line-height: 1.2;
+}
+
+/* ── CENTERED NAV LINKS ── */
+.nav-links {
+  flex: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6rem;
+}
+
+.nav-links a {
+  color: var(--gray);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 500;
+  transition: all 0.25s ease;
+  position: relative;
+}
+
+.nav-links a:hover {
+  color: var(--white);
+}
+
+/* ── EYE-CATCHING "TAKE TEST" BUTTON ── */
+.nav-take-test-btn {
+  background: linear-gradient(135deg, #F59E0B 0%, #D4A843 50%, #B45309 100%) !important;
+  color: #060810 !important;
+  font-family: 'Syne', sans-serif !important;
+  font-weight: 800 !important;
+  font-size: 0.88rem !important;
+  padding: 0.45rem 1.15rem !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  text-decoration: none !important;
+  border: 1px solid rgba(255, 230, 150, 0.45) !important;
+  box-shadow: 0 0 16px rgba(212, 168, 67, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4) !important;
+  animation: takeTestPulse 2.4s ease-in-out infinite !important;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+.nav-take-test-btn:hover {
+  transform: translateY(-2px) scale(1.06) !important;
+  box-shadow: 0 0 25px rgba(245, 158, 11, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.6) !important;
+  color: #000000 !important;
+}
+
+@keyframes takeTestPulse {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(212, 168, 67, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.75), 0 0 38px rgba(212, 168, 67, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.5);
+  }
+}
+
+/* ── PHYSIONET DATASET BUTTON ── */
+.nav-physionet-btn {
+  color: var(--teal) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.45rem !important;
+  border: 1px solid rgba(6, 182, 212, 0.4) !important;
+  padding: 0.38rem 0.95rem !important;
+  border-radius: 9999px !important;
+  background: rgba(6, 182, 212, 0.1) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  text-decoration: none !important;
+  font-weight: 600 !important;
+  font-size: 0.82rem !important;
+  transition: all 0.25s ease !important;
+}
+
+.nav-physionet-btn:hover {
+  background: rgba(6, 182, 212, 0.22) !important;
+  border-color: rgba(6, 182, 212, 0.75) !important;
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.45) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ── NAV RIGHT WRAPPER ── */
+.nav-right {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
 
 .nav-badge {
   font-family: 'Space Mono', monospace;
@@ -94,8 +202,8 @@ nav {
   color: var(--white);
   box-shadow: 0 4px 16px rgba(0,0,0,0.3);
   backdrop-filter: blur(12px);
-  margin-left: auto;
 }
+
 
 .nav-user-avatar {
   width: 26px;
@@ -1558,3 +1666,189 @@ footer {
   gap: 0.6rem;
 }
 
+/* ═══════════════════════════════════════════════════════
+   STREAK BADGE — NAVBAR
+═══════════════════════════════════════════════════════ */
+.streak-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: linear-gradient(135deg, rgba(212,168,67,0.12), rgba(212,168,67,0.05));
+  border: 1px solid rgba(212,168,67,0.3);
+  border-radius: 20px;
+  padding: 0.28rem 0.75rem;
+  font-family: 'DM Sans', sans-serif;
+  cursor: default;
+  transition: all 0.3s ease;
+  animation: streakPulse 3s ease-in-out infinite;
+}
+.streak-nav-badge:hover {
+  background: linear-gradient(135deg, rgba(212,168,67,0.2), rgba(212,168,67,0.08));
+  border-color: rgba(212,168,67,0.6);
+  transform: scale(1.04);
+}
+.streak-fire {
+  font-size: 1rem;
+  animation: flameDance 1.5s ease-in-out infinite;
+}
+.streak-count {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+.streak-label {
+  font-size: 0.72rem;
+  color: rgba(212,168,67,0.7);
+  letter-spacing: 0.02em;
+}
+
+/* ═══════════════════════════════════════════════════════
+   PWA INSTALL BANNER
+═══════════════════════════════════════════════════════ */
+.pwa-install-banner {
+  position: fixed;
+  bottom: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(120px);
+  z-index: 8888;
+  background: rgba(10, 15, 35, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(212,168,67,0.35);
+  border-radius: 18px;
+  padding: 1rem 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 320px;
+  max-width: 480px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(212,168,67,0.1);
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+  opacity: 0;
+}
+.pwa-install-banner.visible {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+.pwa-banner-icon {
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+.pwa-banner-text {
+  flex: 1;
+}
+.pwa-banner-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--white);
+  margin-bottom: 0.1rem;
+}
+.pwa-banner-sub {
+  font-size: 0.72rem;
+  color: var(--gray);
+}
+.pwa-install-btn {
+  background: linear-gradient(135deg, #D4A843, #B8922D);
+  border: none;
+  border-radius: 10px;
+  color: #060810;
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 0.8rem;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+.pwa-install-btn:hover { opacity: 0.85; }
+.pwa-dismiss-btn {
+  background: transparent;
+  border: none;
+  color: var(--gray2);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0.2rem;
+  line-height: 1;
+  transition: color 0.2s;
+}
+.pwa-dismiss-btn:hover { color: var(--white); }
+
+/* ── Report Download Button (persistent) ── */
+.report-dl-fab {
+  position: fixed;
+  bottom: 5rem;
+  right: 1.5rem;
+  z-index: 8887;
+  background: linear-gradient(135deg, #D4A843, #B8922D);
+  color: #060810;
+  border: none;
+  border-radius: 50px;
+  padding: 0.75rem 1.2rem;
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(212,168,67,0.4);
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  animation: fabBounce 2.5s ease-in-out infinite;
+}
+.report-dl-fab:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 30px rgba(212,168,67,0.6);
+}
+
+/* ═══════════════════════════════════════════════════════
+   KEYFRAME ANIMATIONS
+═══════════════════════════════════════════════════════ */
+@keyframes streakPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212,168,67,0); }
+  50% { box-shadow: 0 0 12px 3px rgba(212,168,67,0.15); }
+}
+@keyframes flameDance {
+  0%, 100% { transform: rotate(-5deg) scale(1); }
+  50% { transform: rotate(5deg) scale(1.15); }
+}
+@keyframes bounceIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.1); opacity: 1; }
+  80% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(320px) rotate(720deg); opacity: 0; }
+}
+@keyframes fabBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVE NAV
+═══════════════════════════════════════════════════════ */
+@media (max-width: 900px) {
+  nav {
+    padding: 0.75rem 1.2rem;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .logo-wrap {
+    flex: auto;
+  }
+  .nav-links {
+    order: 3;
+    flex: 100%;
+    justify-content: center;
+    gap: 0.9rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .nav-right {
+    flex: auto;
+  }
+}

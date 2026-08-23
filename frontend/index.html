@@ -1,544 +1,684 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TypeSense — Early Parkinson's Detection AI</title>
-  <link rel="stylesheet" href="style.css"/>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#06b6d4">
   <link rel="apple-touch-icon" href="charak_saint.jpg">
-  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet" />
 </head>
+
 <body>
 
-<!-- ═══════════ TOAST CONTAINER ═══════════ -->
-<div id="toastContainer"></div>
+  <!-- ═══════════ TOAST CONTAINER ═══════════ -->
+  <div id="toastContainer"></div>
 
-<!-- ═══════════ AUTH MODAL ON HOME ═══════════ -->
-<div id="authModal" class="modal-overlay" style="display:none;">
-  <div class="auth-modal" style="max-width:460px;">
-    
-    <!-- STEP 1: SIGN IN OPTIONS -->
-    <div id="authStep1">
-      <div style="font-size:2.4rem;margin-bottom:0.4rem;">🧠</div>
-      <div class="auth-title">Welcome to TypeSense</div>
-      <div class="auth-sub">Please authenticate to begin your screening test and save your clinical baseline record.</div>
+  <!-- ═══════════ AUTH MODAL ON HOME ═══════════ -->
+  <div id="authModal" class="modal-overlay" style="display:none;">
+    <div class="auth-modal" style="max-width:460px;">
 
-      <button class="google-auth-btn" id="mainGoogleBtn" onclick="triggerGoogleSignIn()">
-        <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
-        Continue with Google
-      </button>
+      <!-- STEP 1: SIGN IN OPTIONS -->
+      <div id="authStep1">
+        <div style="font-size:2.4rem;margin-bottom:0.4rem;">🧠</div>
+        <div class="auth-title">Welcome to TypeSense</div>
+        <div class="auth-sub">Please authenticate to begin your screening test and save your clinical baseline record.
+        </div>
 
-      <div class="auth-divider"><span>OR USE EMAIL</span></div>
+        <button class="google-auth-btn" id="mainGoogleBtn" onclick="triggerGoogleSignIn()">
+          <svg width="20" height="20" viewBox="0 0 24 24">
+            <path fill="#4285F4"
+              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+            <path fill="#34A853"
+              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+            <path fill="#FBBC05"
+              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+            <path fill="#EA4335"
+              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+          </svg>
+          Continue with Google
+        </button>
 
-      <div class="auth-tabs" style="margin-bottom:1rem;">
-        <button class="auth-tab-btn active" id="tabLoginSub" onclick="toggleEmailMode('login')">Sign In</button>
-        <button class="auth-tab-btn" id="tabRegSub" onclick="toggleEmailMode('register')">Register with Email</button>
+        <div class="auth-divider"><span>OR USE EMAIL</span></div>
+
+        <div class="auth-tabs" style="margin-bottom:1rem;">
+          <button class="auth-tab-btn active" id="tabLoginSub" onclick="toggleEmailMode('login')">Sign In</button>
+          <button class="auth-tab-btn" id="tabRegSub" onclick="toggleEmailMode('register')">Register with Email</button>
+        </div>
+
+        <div id="emailLoginForm">
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="loginEmail" class="form-input" placeholder="name@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" />
+          </div>
+          <button class="guest-btn"
+            style="background:var(--gold);color:#000;border:none;font-weight:700;margin-top:0.4rem;"
+            onclick="submitLogin()">Sign In & Continue →</button>
+        </div>
+
+        <div id="emailRegForm" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">Full Name <span style="color:var(--gold)">*</span></label>
+            <input type="text" id="emailRegName" class="form-input" placeholder="e.g. Gaurav Sharma" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email Address <span style="color:var(--gold)">*</span></label>
+            <input type="email" id="emailRegEmail" class="form-input" placeholder="name@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Create Password <span style="color:var(--gold)">*</span></label>
+            <input type="password" id="emailRegPassword" class="form-input" placeholder="••••••••" />
+          </div>
+          <button class="guest-btn"
+            style="background:linear-gradient(135deg,var(--gold),#B8860B);color:#000;border:none;font-weight:700;margin-top:0.4rem;"
+            onclick="proceedEmailToProfile()">Next: Profile & Baseline →</button>
+        </div>
+
+        <div style="margin-top:1.4rem;text-align:center;">
+          <button class="guest-btn"
+            style="background:none;border:none;color:var(--gray);font-size:0.8rem;cursor:pointer;"
+            onclick="closeAuthModal()">✕ Cancel & Close</button>
+        </div>
       </div>
 
-      <div id="emailLoginForm">
-        <div class="form-group">
-          <label class="form-label">Email Address</label>
-          <input type="email" id="loginEmail" class="form-input" placeholder="name@example.com"/>
+      <!-- STEP 2: CLINICAL BASELINE & PROFILE SETUP -->
+      <div id="authStep2" style="display:none;">
+        <div class="google-user-badge">
+          <div class="google-user-avatar" id="badgeAvatar">G</div>
+          <div class="google-user-info">
+            <div class="google-user-name" id="badgeName">Gaurav Sharma</div>
+            <div class="google-user-email" id="badgeEmail">gaurav@gmail.com</div>
+            <div class="google-verified-pill">✓ Google Verified Account</div>
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">Password</label>
-          <input type="password" id="loginPassword" class="form-input" placeholder="••••••••"/>
+
+        <div
+          style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.15rem;margin-bottom:0.2rem;text-align:left;">
+          🩺 Patient Baseline Information
         </div>
-        <button class="guest-btn" style="background:var(--gold);color:#000;border:none;font-weight:700;margin-top:0.4rem;" onclick="submitLogin()">Sign In & Continue →</button>
+        <div style="font-size:0.8rem;color:var(--gray);text-align:left;margin-bottom:1.2rem;">
+          Confirm your profile to proceed to test selection.
+        </div>
+
+        <div style="text-align:left;">
+          <div class="form-group">
+            <label class="form-label">Patient Full Name <span style="color:var(--gold)">*</span></label>
+            <input type="text" id="patientFullName" class="form-input" placeholder="e.g. Gaurav Sharma" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Patient Age <span style="color:var(--gold)">*</span></label>
+            <input type="number" id="patientAgeInput" class="form-input" placeholder="e.g. 52" value="50" min="10"
+              max="110" />
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.8rem;margin-top:1.2rem;">
+          <button class="guest-btn" style="flex:1;" onclick="showAuthStep1()">← Back</button>
+          <button class="guest-btn"
+            style="flex:2;background:linear-gradient(135deg,var(--gold),#B8860B);color:#000;border:none;font-weight:700;"
+            onclick="submitClinicalProfile()">
+            🚀 Confirm & Choose Test →
+          </button>
+        </div>
       </div>
 
-      <div id="emailRegForm" style="display:none;">
-        <div class="form-group">
-          <label class="form-label">Full Name <span style="color:var(--gold)">*</span></label>
-          <input type="text" id="emailRegName" class="form-input" placeholder="e.g. Gaurav Sharma"/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Email Address <span style="color:var(--gold)">*</span></label>
-          <input type="email" id="emailRegEmail" class="form-input" placeholder="name@example.com"/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Create Password <span style="color:var(--gold)">*</span></label>
-          <input type="password" id="emailRegPassword" class="form-input" placeholder="••••••••"/>
-        </div>
-        <button class="guest-btn" style="background:linear-gradient(135deg,var(--gold),#B8860B);color:#000;border:none;font-weight:700;margin-top:0.4rem;" onclick="proceedEmailToProfile()">Next: Profile & Baseline →</button>
-      </div>
-
-      <div style="margin-top:1.4rem;text-align:center;">
-        <button class="guest-btn" style="background:none;border:none;color:var(--gray);font-size:0.8rem;cursor:pointer;" onclick="closeAuthModal()">✕ Cancel & Close</button>
-      </div>
     </div>
+  </div>
 
-    <!-- STEP 2: CLINICAL BASELINE & PROFILE SETUP -->
-    <div id="authStep2" style="display:none;">
-      <div class="google-user-badge">
-        <div class="google-user-avatar" id="badgeAvatar">G</div>
-        <div class="google-user-info">
-          <div class="google-user-name" id="badgeName">Gaurav Sharma</div>
-          <div class="google-user-email" id="badgeEmail">gaurav@gmail.com</div>
-          <div class="google-verified-pill">✓ Google Verified Account</div>
-        </div>
+  <!-- ═══════════ GOOGLE OAUTH POPUP ═══════════ -->
+  <div id="googleAuthModal" class="modal-overlay" style="display:none;">
+    <div class="auth-modal" style="max-width:400px;text-align:center;padding:2rem;">
+      <div style="display:flex;justify-content:center;margin-bottom:0.8rem;">
+        <svg width="40" height="40" viewBox="0 0 24 24">
+          <path fill="#4285F4"
+            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+          <path fill="#34A853"
+            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+          <path fill="#FBBC05"
+            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+          <path fill="#EA4335"
+            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+        </svg>
       </div>
-
-      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.15rem;margin-bottom:0.2rem;text-align:left;">
-        🩺 Patient Baseline Information
+      <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;margin-bottom:0.2rem;">Google Sign-In
       </div>
-      <div style="font-size:0.8rem;color:var(--gray);text-align:left;margin-bottom:1.2rem;">
-        Confirm your profile to proceed to test selection.
-      </div>
+      <div style="font-size:0.82rem;color:var(--gray);margin-bottom:1.5rem;">Authenticate with your Google Account</div>
 
       <div style="text-align:left;">
         <div class="form-group">
-          <label class="form-label">Patient Full Name <span style="color:var(--gold)">*</span></label>
-          <input type="text" id="patientFullName" class="form-input" placeholder="e.g. Gaurav Sharma" required/>
+          <label class="form-label">Google Account Email <span style="color:var(--gold)">*</span></label>
+          <input type="email" id="gPopupEmail" class="form-input" placeholder="e.g. gaurav.sharma@gmail.com" />
         </div>
-
         <div class="form-group">
-          <label class="form-label">Patient Age <span style="color:var(--gold)">*</span></label>
-          <input type="number" id="patientAgeInput" class="form-input" placeholder="e.g. 52" value="50" min="10" max="110"/>
+          <label class="form-label">Google Account Name <span style="color:var(--gold)">*</span></label>
+          <input type="text" id="gPopupName" class="form-input" placeholder="e.g. Gaurav Sharma" />
         </div>
       </div>
 
       <div style="display:flex;gap:0.8rem;margin-top:1.2rem;">
-        <button class="guest-btn" style="flex:1;" onclick="showAuthStep1()">← Back</button>
-        <button class="guest-btn" style="flex:2;background:linear-gradient(135deg,var(--gold),#B8860B);color:#000;border:none;font-weight:700;" onclick="submitClinicalProfile()">
-          🚀 Confirm & Choose Test →
+        <button class="guest-btn" style="flex:1;" onclick="closeGooglePopup()">Cancel</button>
+        <button class="guest-btn" style="flex:2;background:#4285F4;color:#fff;border:none;font-weight:700;"
+          onclick="completeGooglePopupAuth()">
+          Verify & Continue →
         </button>
       </div>
     </div>
-
   </div>
-</div>
 
-<!-- ═══════════ GOOGLE OAUTH POPUP ═══════════ -->
-<div id="googleAuthModal" class="modal-overlay" style="display:none;">
-  <div class="auth-modal" style="max-width:400px;text-align:center;padding:2rem;">
-    <div style="display:flex;justify-content:center;margin-bottom:0.8rem;">
-      <svg width="40" height="40" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+  <!-- ═══════════ NAVBAR ═══════════ -->
+  <nav>
+    <div class="logo-wrap">
+      <div class="logo">Type<span>Sense</span></div>
+      <span class="logo-sub">Early Parkinson's Detection</span>
     </div>
-    <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;margin-bottom:0.2rem;">Google Sign-In</div>
-    <div style="font-size:0.82rem;color:var(--gray);margin-bottom:1.5rem;">Authenticate with your Google Account</div>
-
-    <div style="text-align:left;">
-      <div class="form-group">
-        <label class="form-label">Google Account Email <span style="color:var(--gold)">*</span></label>
-        <input type="email" id="gPopupEmail" class="form-input" placeholder="e.g. gaurav.sharma@gmail.com"/>
+    <div class="nav-links">
+      <a href="#about">About</a>
+      <a href="#screeningSection" id="navTakeTestBtn" class="nav-take-test-btn" onclick="handleTakeTestClick(event)">
+        ⚡ Take Test
+      </a>
+      <a href="#parkinsonsInfo">What is Parkinson's?</a>
+      <a href="https://physionet.org/content/nqmitcsxpd/1.0.0/" target="_blank" rel="noopener noreferrer"
+        class="nav-physionet-btn" title="MIT neuroQWERTY Parkinson's Keystroke Dataset on PhysioNet">
+        🔬 MIT PhysioNet Dataset ↗
+      </a>
+    </div>
+    <div class="nav-right" id="homeUserBadgeWrap">
+      <div class="nav-badge" id="homeUserBadge" onclick="handleAuthBadgeClick()" style="cursor:pointer;">
+        👤 Sign In
       </div>
-      <div class="form-group">
-        <label class="form-label">Google Account Name <span style="color:var(--gold)">*</span></label>
-        <input type="text" id="gPopupName" class="form-input" placeholder="e.g. Gaurav Sharma"/>
+    </div>
+  </nav>
+
+  <!-- ═══════════ HERO SECTION ═══════════ -->
+  <section class="hero" id="about">
+    <div class="hero-tag">🧠 Parkinson's Early Detection AI</div>
+    <h1>Detect what doctors<br><span class="gold">can't see yet</span></h1>
+    <p class="hero-sub">
+      Parkinson's destroys 60–80% of neurons <em>silently</em> — years before the first tremor.
+      TypeSense detects neurological changes from your everyday typing rhythm and multi-modal motor exercises.
+      <strong style="color:var(--gold2)">हाथ काँपना</strong> starts in the brain long before you feel it.
+    </p>
+    <div class="hero-stats">
+      <div class="stat-pill"><span class="num">10 Yrs</span><span class="lbl">Earlier Detection</span></div>
+      <div class="stat-pill"><span class="num">85%+</span><span class="lbl">Accuracy</span></div>
+      <div class="stat-pill"><span class="num">7M+</span><span class="lbl">Indians at Risk</span></div>
+      <div class="stat-pill"><span class="num">₹0</span><span class="lbl">Cost to User</span></div>
+    </div>
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin-top:2rem;">
+      <button class="btn-primary btn-bounce" onclick="handleTakeTestClick(event)">🚀 Start Test →</button>
+    </div>
+  </section>
+
+  <!-- ═══════════ PATHWAY SELECTION SECTION (OPENED AFTER AUTH) ═══════════ -->
+  <section class="section" id="screeningSection">
+    <div class="section-label"><span class="live-dot"></span>Choose Your Screening Option</div>
+    <h2>Select How You Want to <span style="color:var(--gold)">Take the Test</span></h2>
+    <p style="max-width:600px;margin:0 auto 2rem;">Please pick the option that feels most comfortable for you:</p>
+
+    <div class="path-grid"
+      style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:1.5rem;max-width:880px;margin:0 auto;">
+      <!-- OPTION 1: NEUROTYPE -->
+      <div class="path-card typing-path" onclick="startSelectedTrack('typing.html')"
+        style="text-align:left;cursor:pointer;padding:2rem;">
+        <div class="path-icon" style="font-size:2.6rem;margin-bottom:0.8rem;">⌨️</div>
+        <div class="path-name" style="font-size:1.6rem;margin-bottom:0.4rem;">NeuroType</div>
+        <p class="path-desc"
+          style="font-size:1rem;color:var(--white);font-weight:500;margin:0.8rem 0 1.5rem;line-height:1.5;">
+          👉 <strong>Choose this if you are okay with keyboard typing.</strong>
+        </p>
+        <div style="font-size:0.82rem;color:var(--gray);margin-bottom:1.5rem;">
+          Takes ~2 minutes on your keyboard. Includes typing rhythm, drawing, and finger tapping.
+        </div>
+        <button class="path-btn" style="width:100%;">Start NeuroType Test →</button>
+      </div>
+
+      <!-- OPTION 2: NEUROMOTION -->
+      <div class="path-card motion-path" onclick="startSelectedTrack('motion.html')"
+        style="text-align:left;cursor:pointer;padding:2rem;border-color:var(--teal);">
+        <div class="path-icon" style="font-size:2.6rem;margin-bottom:0.8rem;">🧪</div>
+        <div class="path-name" style="font-size:1.6rem;margin-bottom:0.4rem;color:var(--teal);">NeuroMotion</div>
+        <p class="path-desc"
+          style="font-size:1rem;color:var(--white);font-weight:500;margin:0.8rem 0 1.5rem;line-height:1.5;">
+          👉 <strong>Choose this if you are not good with typing.</strong>
+        </p>
+        <div style="font-size:0.82rem;color:var(--gray);margin-bottom:1.5rem;">
+          No typing required. Includes spiral drawing, finger tapping exercise, and voice check.
+        </div>
+        <button class="path-btn" style="width:100%;background:linear-gradient(135deg,var(--teal),#0891B2);">Start
+          NeuroMotion Test →</button>
       </div>
     </div>
+  </section>
 
-    <div style="display:flex;gap:0.8rem;margin-top:1.2rem;">
-      <button class="guest-btn" style="flex:1;" onclick="closeGooglePopup()">Cancel</button>
-      <button class="guest-btn" style="flex:2;background:#4285F4;color:#fff;border:none;font-weight:700;" onclick="completeGooglePopupAuth()">
-        Verify & Continue →
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- ═══════════ NAVBAR ═══════════ -->
-<nav>
-  <div class="logo-wrap">
-    <div class="logo">Type<span>Sense</span></div>
-    <span class="logo-sub">Early Parkinson's Detection</span>
-  </div>
-  <div class="nav-links">
-    <a href="#about">About</a>
-    <a href="#screeningSection" id="navTakeTestBtn" style="color:var(--gold);font-weight:700;" onclick="handleTakeTestClick(event)">Take Test</a>
-    <a href="#parkinsonsInfo">What is Parkinson's?</a>
-    <a href="https://physionet.org/content/parkinsons-telemonitoring/1.0.0/" target="_blank" rel="noopener" style="color:var(--teal);display:flex;align-items:center;gap:0.4rem;border:1px solid rgba(6,182,212,0.35);padding:0.35rem 0.85rem;border-radius:20px;background:rgba(6,182,212,0.1);text-decoration:none;font-weight:600;font-size:0.82rem;">
-      📊 PhysioNet Dataset ↗
-    </a>
-  </div>
-  <div id="homeUserBadgeWrap" style="margin-left:auto; display:flex; align-items:center;">
-    <div class="nav-badge" id="homeUserBadge" onclick="handleAuthBadgeClick()" style="cursor:pointer;">
-      👤 Sign In
-    </div>
-  </div>
-</nav>
-
-<!-- ═══════════ HERO SECTION ═══════════ -->
-<section class="hero" id="about">
-  <div class="hero-tag">🧠 Parkinson's Early Detection AI</div>
-  <h1>Detect what doctors<br><span class="gold">can't see yet</span></h1>
-  <p class="hero-sub">
-    Parkinson's destroys 60–80% of neurons <em>silently</em> — years before the first tremor.
-    TypeSense detects neurological changes from your everyday typing rhythm and multi-modal motor exercises.
-    <strong style="color:var(--gold2)">हाथ काँपना</strong> starts in the brain long before you feel it.
-  </p>
-  <div class="hero-stats">
-    <div class="stat-pill"><span class="num">10 Yrs</span><span class="lbl">Earlier Detection</span></div>
-    <div class="stat-pill"><span class="num">85%+</span><span class="lbl">Accuracy</span></div>
-    <div class="stat-pill"><span class="num">7M+</span><span class="lbl">Indians at Risk</span></div>
-    <div class="stat-pill"><span class="num">₹0</span><span class="lbl">Cost to User</span></div>
-  </div>
-  <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin-top:2rem;">
-    <button class="btn-primary btn-bounce" onclick="handleTakeTestClick(event)">🚀 Start Test →</button>
-  </div>
-</section>
-
-<!-- ═══════════ PATHWAY SELECTION SECTION (OPENED AFTER AUTH) ═══════════ -->
-<section class="section" id="screeningSection">
-  <div class="section-label"><span class="live-dot"></span>Choose Your Screening Option</div>
-  <h2>Select How You Want to <span style="color:var(--gold)">Take the Test</span></h2>
-  <p style="max-width:600px;margin:0 auto 2rem;">Please pick the option that feels most comfortable for you:</p>
-  
-  <div class="path-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:1.5rem;max-width:880px;margin:0 auto;">
-    <!-- OPTION 1: NEUROTYPE -->
-    <div class="path-card typing-path" onclick="startSelectedTrack('typing.html')" style="text-align:left;cursor:pointer;padding:2rem;">
-      <div class="path-icon" style="font-size:2.6rem;margin-bottom:0.8rem;">⌨️</div>
-      <div class="path-name" style="font-size:1.6rem;margin-bottom:0.4rem;">NeuroType</div>
-      <p class="path-desc" style="font-size:1rem;color:var(--white);font-weight:500;margin:0.8rem 0 1.5rem;line-height:1.5;">
-        👉 <strong>Choose this if you are okay with keyboard typing.</strong>
-      </p>
-      <div style="font-size:0.82rem;color:var(--gray);margin-bottom:1.5rem;">
-        Takes ~2 minutes on your keyboard. Includes typing rhythm, drawing, and finger tapping.
+  <!-- ═══════════ WHAT IS PARKINSON'S SECTION ═══════════ -->
+  <div class="how-section" id="parkinsonsInfo">
+    <div class="how-inner">
+      <div class="section-label">The Science</div>
+      <h2>What is <span style="color:var(--gold)">Parkinson's</span> Disease?</h2>
+      <p style="color:var(--gray);max-width:600px;margin-bottom:0;">Understanding why early detection matters — and what
+        TypeSense is actually measuring in your body.</p>
+      <div class="pk-grid">
+        <div class="pk-card">
+          <div class="pk-icon">🧠</div>
+          <h4>What is it?</h4>
+          <p>A progressive neurological disorder where dopamine-producing neurons slowly die. 60–80% of neurons are
+            already gone before the first visible tremor appears.</p>
+        </div>
+        <div class="pk-card">
+          <div class="pk-icon">⚠️</div>
+          <h4>Why it's silent</h4>
+          <p>Typing rhythm changes appear 5–10 years before visible symptoms. Motor biomarkers in walking, voice, and
+            handwriting also show sub-clinical changes early on.</p>
+        </div>
+        <div class="pk-card">
+          <div class="pk-icon">💡</div>
+          <h4>Why TypeSense?</h4>
+          <p>Standard checkups cannot detect Parkinson's early. TypeSense measures keystroke timing and motor patterns
+            that expose neural degradation invisible to the eye.</p>
+        </div>
+        <div class="pk-card">
+          <div class="pk-icon">📊</div>
+          <h4>Who is at risk?</h4>
+          <p>7 million+ Indians are affected. Risk increases after age 60, but early-onset cases exist. Family history,
+            head injuries, and certain toxin exposures increase risk.</p>
+        </div>
+        <div class="pk-card">
+          <div class="pk-icon">🩺</div>
+          <h4>Early symptoms</h4>
+          <p>Subtle tremor in one hand at rest, stiffness, slowed movement (bradykinesia), small handwriting
+            (micrographia), reduced arm swing while walking.</p>
+        </div>
+        <div class="pk-card">
+          <div class="pk-icon">✅</div>
+          <h4>Early detection helps</h4>
+          <p>No cure exists yet — but early detection leads to significantly better quality of life. Medications work
+            best when started before major neuron loss.</p>
+        </div>
       </div>
-      <button class="path-btn" style="width:100%;">Start NeuroType Test →</button>
     </div>
+  </div>
 
-    <!-- OPTION 2: NEUROMOTION -->
-    <div class="path-card motion-path" onclick="startSelectedTrack('motion.html')" style="text-align:left;cursor:pointer;padding:2rem;border-color:var(--teal);">
-      <div class="path-icon" style="font-size:2.6rem;margin-bottom:0.8rem;">🧪</div>
-      <div class="path-name" style="font-size:1.6rem;margin-bottom:0.4rem;color:var(--teal);">NeuroMotion</div>
-      <p class="path-desc" style="font-size:1rem;color:var(--white);font-weight:500;margin:0.8rem 0 1.5rem;line-height:1.5;">
-        👉 <strong>Choose this if you are not good with typing.</strong>
-      </p>
-      <div style="font-size:0.82rem;color:var(--gray);margin-bottom:1.5rem;">
-        No typing required. Includes spiral drawing, finger tapping exercise, and voice check.
+  <div class="privacy-bar">
+    <div class="privacy-box">
+      <div class="lock">🔐</div>
+      <div>
+        <h3>Your Privacy is 100% Protected</h3>
+        <p>TypeSense <strong>never stores what you type, record, or upload</strong>. Only anonymous biomarker signals
+          are analyzed. Nothing leaves your device without your knowledge.</p>
       </div>
-      <button class="path-btn" style="width:100%;background:linear-gradient(135deg,var(--teal),#0891B2);">Start NeuroMotion Test →</button>
     </div>
   </div>
-</section>
 
-<!-- ═══════════ WHAT IS PARKINSON'S SECTION ═══════════ -->
-<div class="how-section" id="parkinsonsInfo">
-  <div class="how-inner">
-    <div class="section-label">The Science</div>
-    <h2>What is <span style="color:var(--gold)">Parkinson's</span> Disease?</h2>
-    <p style="color:var(--gray);max-width:600px;margin-bottom:0;">Understanding why early detection matters — and what TypeSense is actually measuring in your body.</p>
-    <div class="pk-grid">
-      <div class="pk-card"><div class="pk-icon">🧠</div><h4>What is it?</h4><p>A progressive neurological disorder where dopamine-producing neurons slowly die. 60–80% of neurons are already gone before the first visible tremor appears.</p></div>
-      <div class="pk-card"><div class="pk-icon">⚠️</div><h4>Why it's silent</h4><p>Typing rhythm changes appear 5–10 years before visible symptoms. Motor biomarkers in walking, voice, and handwriting also show sub-clinical changes early on.</p></div>
-      <div class="pk-card"><div class="pk-icon">💡</div><h4>Why TypeSense?</h4><p>Standard checkups cannot detect Parkinson's early. TypeSense measures keystroke timing and motor patterns that expose neural degradation invisible to the eye.</p></div>
-      <div class="pk-card"><div class="pk-icon">📊</div><h4>Who is at risk?</h4><p>7 million+ Indians are affected. Risk increases after age 60, but early-onset cases exist. Family history, head injuries, and certain toxin exposures increase risk.</p></div>
-      <div class="pk-card"><div class="pk-icon">🩺</div><h4>Early symptoms</h4><p>Subtle tremor in one hand at rest, stiffness, slowed movement (bradykinesia), small handwriting (micrographia), reduced arm swing while walking.</p></div>
-      <div class="pk-card"><div class="pk-icon">✅</div><h4>Early detection helps</h4><p>No cure exists yet — but early detection leads to significantly better quality of life. Medications work best when started before major neuron loss.</p></div>
+  <div id="chatBubble" style="position:fixed;bottom:2rem;right:2rem;z-index:999;">
+    <div id="chatWindow"
+      style="display:none;flex-direction:column;width:360px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;margin-bottom:1rem;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
+      <div
+        style="padding:1rem 1.2rem;background:linear-gradient(135deg,var(--gold),#B8860B);display:flex;align-items:center;gap:0.8rem;">
+        <img src="charak_saint.jpg" class="charak-header-img" alt="Charak AI" />
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-weight:700;color:#000;font-size:0.9rem;">Charak <span
+              style="font-size:1.1rem;font-weight:800;">AI</span></div>
+          <div style="font-size:0.68rem;color:rgba(0,0,0,0.65);">Ancient Wisdom · Modern Intelligence</div>
+        </div>
+      </div>
+      <div id="chatMessages" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.8rem;">
+      </div>
+      <div style="padding:0.8rem;border-top:1px solid var(--border);display:flex;gap:0.5rem;">
+        <input id="chatInput" type="text" placeholder="Ask me anything about Parkinson's..."
+          style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;" />
+        <button onclick="sendChatMessage()"
+          style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:0.6rem 0.8rem;cursor:pointer;font-weight:700;">↑</button>
+      </div>
     </div>
+    <button class="charak-img-btn" id="chatToggleBtn" onclick="toggleChat()">
+      <img src="charak_saint.jpg" alt="Charak AI" />
+    </button>
   </div>
-</div>
 
-<div class="privacy-bar">
-  <div class="privacy-box">
-    <div class="lock">🔐</div>
-    <div>
-      <h3>Your Privacy is 100% Protected</h3>
-      <p>TypeSense <strong>never stores what you type, record, or upload</strong>. Only anonymous biomarker signals are analyzed. Nothing leaves your device without your knowledge.</p>
-    </div>
-  </div>
-</div>
+  <footer>TYPESENSE · AI-POWERED · MIT NeuroQWERTY · WEBFLEX · NEUROTYPE</footer>
 
-<div id="chatBubble" style="position:fixed;bottom:2rem;right:2rem;z-index:999;">
-  <div id="chatWindow" style="display:none;flex-direction:column;width:360px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;margin-bottom:1rem;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
-    <div style="padding:1rem 1.2rem;background:linear-gradient(135deg,var(--gold),#B8860B);display:flex;align-items:center;gap:0.8rem;">
-      <img src="charak_saint.jpg" class="charak-header-img" alt="Charak AI"/>
-      <div><div style="font-family:'Syne',sans-serif;font-weight:700;color:#000;font-size:0.9rem;">Charak <span style="font-size:1.1rem;font-weight:800;">AI</span></div><div style="font-size:0.68rem;color:rgba(0,0,0,0.65);">Ancient Wisdom · Modern Intelligence</div></div>
-    </div>
-    <div id="chatMessages" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.8rem;"></div>
-    <div style="padding:0.8rem;border-top:1px solid var(--border);display:flex;gap:0.5rem;">
-      <input id="chatInput" type="text" placeholder="Ask me anything about Parkinson's..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
-      <button onclick="sendChatMessage()" style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:0.6rem 0.8rem;cursor:pointer;font-weight:700;">↑</button>
-    </div>
-  </div>
-  <button class="charak-img-btn" id="chatToggleBtn" onclick="toggleChat()">
-    <img src="charak_saint.jpg" alt="Charak AI"/>
-  </button>
-</div>
+  <script src="config.js?v=19"></script>
+  <script>
+    var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://127.0.0.1:5000'
+      : 'https://typesense-1-u1dz.onrender.com');
 
-<footer>TYPESENSE · AI-POWERED · MIT NeuroQWERTY · WEBFLEX · NEUROTYPE</footer>
+    let pendingUser = null;
+    let currentHomeUser = null;
 
-<script src="config.js?v=19"></script>
-<script>
-var API_BASE = window.API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? 'http://127.0.0.1:5000'
-  : 'https://typesense-1-u1dz.onrender.com');
+    function smoothTo(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
-let pendingUser = null;
-let currentHomeUser = null;
-
-function smoothTo(id) {
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function showToast(message, type = 'success', duration = 3500) {
-  let container = document.getElementById('toastContainer');
-  if (!container) {
-    container = document.createElement('div');
-    container.id = 'toastContainer';
-    document.body.appendChild(container);
-  }
-  const toast = document.createElement('div');
-  toast.className = `typesense-toast toast-${type}`;
-  const iconMap = { success: '✅', info: 'ℹ️', warning: '⚠️', error: '❌' };
-  toast.innerHTML = `
+    function showToast(message, type = 'success', duration = 3500) {
+      let container = document.getElementById('toastContainer');
+      if (!container) {
+        container = document.createElement('div');
+        container.id = 'toastContainer';
+        document.body.appendChild(container);
+      }
+      const toast = document.createElement('div');
+      toast.className = `typesense-toast toast-${type}`;
+      const iconMap = { success: '✅', info: 'ℹ️', warning: '⚠️', error: '❌' };
+      toast.innerHTML = `
     <span class="toast-icon">${iconMap[type] || '✨'}</span>
     <span class="toast-msg">${message}</span>
   `;
-  container.appendChild(toast);
-  setTimeout(() => {
-    toast.classList.add('toast-fade-out');
-    setTimeout(() => toast.remove(), 320);
-  }, duration);
-}
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('toast-fade-out');
+        setTimeout(() => toast.remove(), 320);
+      }, duration);
+    }
 
-function renderHomeUserUI() {
-  const badgeWrap = document.getElementById('homeUserBadgeWrap') || document.getElementById('homeUserBadge')?.parentElement;
-  if (!badgeWrap) return;
-  if (currentHomeUser && currentHomeUser.email) {
-    const initial = (currentHomeUser.name || 'P').charAt(0).toUpperCase();
-    badgeWrap.innerHTML = `
+    function renderHomeUserUI() {
+      const badgeWrap = document.getElementById('homeUserBadgeWrap') || document.getElementById('homeUserBadge')?.parentElement;
+      if (!badgeWrap) return;
+      if (currentHomeUser && currentHomeUser.email) {
+        const initial = (currentHomeUser.name || 'P').charAt(0).toUpperCase();
+        badgeWrap.innerHTML = `
       <div class="nav-user-container">
         <div class="nav-user-avatar">${initial}</div>
         <span class="nav-user-name" title="${currentHomeUser.name}">${currentHomeUser.name}</span>
         <button class="nav-signout-btn" onclick="signOutHomeUser()" title="Sign out of account">Sign Out</button>
       </div>
     `;
-  } else {
-    badgeWrap.innerHTML = `
+      } else {
+        badgeWrap.innerHTML = `
       <div class="nav-badge" id="homeUserBadge" onclick="openAuthModal()" style="cursor:pointer;">
         👤 Sign In
       </div>
     `;
-  }
-}
-
-function signOutHomeUser() {
-  sessionStorage.removeItem('typesense_auth_user');
-  currentHomeUser = null;
-  renderHomeUserUI();
-  showToast('Signed out successfully.', 'info');
-}
-
-function checkCurrentAuth() {
-  const saved = sessionStorage.getItem('typesense_auth_user');
-  if (saved) {
-    try {
-      currentHomeUser = JSON.parse(saved);
-      renderHomeUserUI();
-    } catch(e) {}
-  }
-}
-
-function handleTakeTestClick(e) {
-  if (e) e.preventDefault();
-  if (currentHomeUser && currentHomeUser.email) {
-    smoothTo('screeningSection');
-    showToast(`Welcome ${currentHomeUser.name}! Please choose your test option.`, 'info');
-  } else {
-    openAuthModal();
-  }
-}
-
-function openAuthModal() {
-  document.getElementById('authModal').style.display = 'flex';
-  showAuthStep1();
-}
-
-function closeAuthModal() {
-  document.getElementById('authModal').style.display = 'none';
-}
-
-function showAuthStep1() {
-  document.getElementById('authStep1').style.display = 'block';
-  document.getElementById('authStep2').style.display = 'none';
-}
-
-function showAuthStep2() {
-  document.getElementById('authStep1').style.display = 'none';
-  document.getElementById('authStep2').style.display = 'block';
-
-  if (pendingUser) {
-    const avatarEl = document.getElementById('badgeAvatar');
-    const nameEl = document.getElementById('badgeName');
-    const emailEl = document.getElementById('badgeEmail');
-    const fullNameInput = document.getElementById('patientFullName');
-
-    const cleanDisplayName = (pendingUser.name && !pendingUser.name.startsWith('User ')) 
-      ? pendingUser.name 
-      : (pendingUser.email ? pendingUser.email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Patient');
-
-    pendingUser.name = cleanDisplayName;
-
-    if (avatarEl) avatarEl.textContent = cleanDisplayName.charAt(0).toUpperCase();
-    if (nameEl) nameEl.textContent = cleanDisplayName;
-    if (emailEl) emailEl.textContent = pendingUser.email || '';
-    if (fullNameInput) fullNameInput.value = cleanDisplayName;
-  }
-}
-
-function toggleEmailMode(mode) {
-  const loginBtn = document.getElementById('tabLoginSub');
-  const regBtn = document.getElementById('tabRegSub');
-  const loginForm = document.getElementById('emailLoginForm');
-  const regForm = document.getElementById('emailRegForm');
-
-  if (mode === 'login') {
-    loginBtn?.classList.add('active');
-    regBtn?.classList.remove('active');
-    if (loginForm) loginForm.style.display = 'block';
-    if (regForm) regForm.style.display = 'none';
-  } else {
-    regBtn?.classList.add('active');
-    loginBtn?.classList.remove('active');
-    if (loginForm) loginForm.style.display = 'none';
-    if (regForm) regForm.style.display = 'block';
-  }
-}
-
-function triggerGoogleSignIn() {
-  document.getElementById('googleAuthModal').style.display = 'flex';
-}
-
-function closeGooglePopup() {
-  document.getElementById('googleAuthModal').style.display = 'none';
-}
-
-async function completeGooglePopupAuth() {
-  const email = document.getElementById('gPopupEmail')?.value.trim();
-  let name = document.getElementById('gPopupName')?.value.trim();
-
-  if (!email || !email.includes('@')) {
-    showToast('Please enter your Google Account email.', 'warning');
-    return;
-  }
-
-  if (!name) {
-    name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-  }
-
-  closeGooglePopup();
-
-  try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name, auth_provider: 'google' })
-    });
-    const data = await res.json();
-    if (data.user) {
-      currentHomeUser = data.user;
-      sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
-      renderHomeUserUI();
-      closeAuthModal();
-      smoothTo('screeningSection');
-      showToast(`Signed in as ${currentHomeUser.name}! Please choose your screening test.`, 'success');
-      return;
+      }
     }
-  } catch(e) {}
 
-  pendingUser = { email, name, auth_provider: 'google' };
-  showAuthStep2();
-}
+    function signOutHomeUser() {
+      sessionStorage.removeItem('typesense_auth_user');
+      currentHomeUser = null;
+      renderHomeUserUI();
+      showToast('Signed out successfully.', 'info');
+    }
 
-function proceedEmailToProfile() {
-  const name = document.getElementById('emailRegName')?.value.trim();
-  const email = document.getElementById('emailRegEmail')?.value.trim();
-  const pass = document.getElementById('emailRegPassword')?.value.trim();
+    function checkCurrentAuth() {
+      const saved = sessionStorage.getItem('typesense_auth_user');
+      if (saved) {
+        try {
+          currentHomeUser = JSON.parse(saved);
+          renderHomeUserUI();
+        } catch (e) { }
+      }
+    }
 
-  if (!name || !email || !pass) {
-    showToast('Please fill out all registration fields.', 'warning');
-    return;
-  }
+    function handleTakeTestClick(e) {
+      if (e) e.preventDefault();
+      if (currentHomeUser && currentHomeUser.email) {
+        smoothTo('screeningSection');
+        showToast(`Welcome ${currentHomeUser.name}! Please choose your test option.`, 'info');
+      } else {
+        openAuthModal();
+      }
+    }
 
-  pendingUser = { email, name, auth_provider: 'email' };
-  showAuthStep2();
-}
+    function openAuthModal() {
+      document.getElementById('authModal').style.display = 'flex';
+      showAuthStep1();
+    }
 
-async function submitClinicalProfile() {
-  if (!pendingUser) return;
-  const customName = document.getElementById('patientFullName')?.value.trim();
-  const finalName = customName || pendingUser.name || 'Patient';
-  const age = document.getElementById('patientAgeInput')?.value.trim() || '52';
+    function closeAuthModal() {
+      document.getElementById('authModal').style.display = 'none';
+    }
 
-  const payload = {
-    email: pendingUser.email,
-    name: finalName,
-    age: age,
-    auth_provider: pendingUser.auth_provider || 'google'
-  };
+    function showAuthStep1() {
+      document.getElementById('authStep1').style.display = 'block';
+      document.getElementById('authStep2').style.display = 'none';
+    }
 
-  try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (data.user) {
-      currentHomeUser = data.user;
+    function showAuthStep2() {
+      document.getElementById('authStep1').style.display = 'none';
+      document.getElementById('authStep2').style.display = 'block';
+
+      if (pendingUser) {
+        const avatarEl = document.getElementById('badgeAvatar');
+        const nameEl = document.getElementById('badgeName');
+        const emailEl = document.getElementById('badgeEmail');
+        const fullNameInput = document.getElementById('patientFullName');
+
+        const cleanDisplayName = (pendingUser.name && !pendingUser.name.startsWith('User '))
+          ? pendingUser.name
+          : (pendingUser.email ? pendingUser.email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Patient');
+
+        pendingUser.name = cleanDisplayName;
+
+        if (avatarEl) avatarEl.textContent = cleanDisplayName.charAt(0).toUpperCase();
+        if (nameEl) nameEl.textContent = cleanDisplayName;
+        if (emailEl) emailEl.textContent = pendingUser.email || '';
+        if (fullNameInput) fullNameInput.value = cleanDisplayName;
+      }
+    }
+
+    function toggleEmailMode(mode) {
+      const loginBtn = document.getElementById('tabLoginSub');
+      const regBtn = document.getElementById('tabRegSub');
+      const loginForm = document.getElementById('emailLoginForm');
+      const regForm = document.getElementById('emailRegForm');
+
+      if (mode === 'login') {
+        loginBtn?.classList.add('active');
+        regBtn?.classList.remove('active');
+        if (loginForm) loginForm.style.display = 'block';
+        if (regForm) regForm.style.display = 'none';
+      } else {
+        regBtn?.classList.add('active');
+        loginBtn?.classList.remove('active');
+        if (loginForm) loginForm.style.display = 'none';
+        if (regForm) regForm.style.display = 'block';
+      }
+    }
+
+    function triggerGoogleSignIn() {
+      document.getElementById('googleAuthModal').style.display = 'flex';
+    }
+
+    function closeGooglePopup() {
+      document.getElementById('googleAuthModal').style.display = 'none';
+    }
+
+    async function completeGooglePopupAuth() {
+      const email = document.getElementById('gPopupEmail')?.value.trim();
+      let name = document.getElementById('gPopupName')?.value.trim();
+
+      if (!email || !email.includes('@')) {
+        showToast('Please enter your Google Account email.', 'warning');
+        return;
+      }
+
+      if (!name) {
+        name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      }
+
+      closeGooglePopup();
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, name, auth_provider: 'google' })
+        });
+        const data = await res.json();
+        if (data.user) {
+          currentHomeUser = data.user;
+          sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
+          renderHomeUserUI();
+          closeAuthModal();
+          smoothTo('screeningSection');
+          showToast(`Signed in as ${currentHomeUser.name}! Please choose your screening test.`, 'success');
+          return;
+        }
+      } catch (e) { }
+
+      pendingUser = { email, name, auth_provider: 'google' };
+      showAuthStep2();
+    }
+
+    function proceedEmailToProfile() {
+      const name = document.getElementById('emailRegName')?.value.trim();
+      const email = document.getElementById('emailRegEmail')?.value.trim();
+      const pass = document.getElementById('emailRegPassword')?.value.trim();
+
+      if (!name || !email || !pass) {
+        showToast('Please fill out all registration fields.', 'warning');
+        return;
+      }
+
+      pendingUser = { email, name, auth_provider: 'email' };
+      showAuthStep2();
+    }
+
+    async function submitClinicalProfile() {
+      if (!pendingUser) return;
+      const customName = document.getElementById('patientFullName')?.value.trim();
+      const finalName = customName || pendingUser.name || 'Patient';
+      const age = document.getElementById('patientAgeInput')?.value.trim() || '52';
+
+      const payload = {
+        email: pendingUser.email,
+        name: finalName,
+        age: age,
+        auth_provider: pendingUser.auth_provider || 'google'
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.user) {
+          currentHomeUser = data.user;
+          sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
+          renderHomeUserUI();
+          closeAuthModal();
+          smoothTo('screeningSection');
+          showToast(`Welcome ${currentHomeUser.name}! Select your test option below.`, 'success');
+          return;
+        }
+      } catch (e) { }
+
+      currentHomeUser = { id: 'usr_' + btoa(payload.email).substring(0, 8), ...payload };
       sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
       renderHomeUserUI();
       closeAuthModal();
       smoothTo('screeningSection');
       showToast(`Welcome ${currentHomeUser.name}! Select your test option below.`, 'success');
-      return;
     }
-  } catch(e) {}
 
-  currentHomeUser = { id: 'usr_' + btoa(payload.email).substring(0, 8), ...payload };
-  sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
-  renderHomeUserUI();
-  closeAuthModal();
-  smoothTo('screeningSection');
-  showToast(`Welcome ${currentHomeUser.name}! Select your test option below.`, 'success');
-}
+    async function submitLogin() {
+      const email = document.getElementById('loginEmail')?.value.trim();
+      const pass = document.getElementById('loginPassword')?.value.trim();
+      if (!email || !pass) {
+        showToast('Please enter your email and password.', 'warning');
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, auth_provider: 'email' })
+        });
+        const data = await res.json();
+        if (data.user) {
+          currentHomeUser = data.user;
+          sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
+          renderHomeUserUI();
+          closeAuthModal();
+          smoothTo('screeningSection');
+          showToast(`Welcome back, ${currentHomeUser.name}! Choose your test option.`, 'success');
+        }
+      } catch (e) {
+        showToast('Sign-in processed.', 'info');
+      }
+    }
 
-async function submitLogin() {
-  const email = document.getElementById('loginEmail')?.value.trim();
-  const pass = document.getElementById('loginPassword')?.value.trim();
-  if (!email || !pass) {
-    showToast('Please enter your email and password.', 'warning');
-    return;
-  }
-  try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, auth_provider: 'email' })
+    function startSelectedTrack(url) {
+      if (!currentHomeUser) {
+        openAuthModal();
+        return;
+      }
+      window.location.href = url;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      checkCurrentAuth();
+      if (typeof initStreak === 'function') initStreak();
+      setupPWAInstallBanner();
     });
-    const data = await res.json();
-    if (data.user) {
-      currentHomeUser = data.user;
-      sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
-      renderHomeUserUI();
-      closeAuthModal();
-      smoothTo('screeningSection');
-      showToast(`Welcome back, ${currentHomeUser.name}! Choose your test option.`, 'success');
+
+    // ── PWA INSTALL BANNER ──
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      setTimeout(() => {
+        const banner = document.getElementById('pwaInstallBanner');
+        if (banner) banner.classList.add('visible');
+      }, 3000);
+    });
+
+    function setupPWAInstallBanner() {
+      const installBtn = document.getElementById('pwaInstallBtn');
+      if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          const { outcome } = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          document.getElementById('pwaInstallBanner').classList.remove('visible');
+        });
+      }
     }
-  } catch(e) {
-    showToast('Sign-in processed.', 'info');
-  }
-}
 
-function startSelectedTrack(url) {
-  if (!currentHomeUser) {
-    openAuthModal();
-    return;
-  }
-  window.location.href = url;
-}
+    function dismissPWABanner() {
+      const banner = document.getElementById('pwaInstallBanner');
+      if (banner) banner.classList.remove('visible');
+      setTimeout(() => { if (banner) banner.style.display = 'none'; }, 500);
+    }
 
-document.addEventListener('DOMContentLoaded', () => {
-  checkCurrentAuth();
-});
-</script>
+    // ── Service Worker Registration ──
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('[TypeSense SW] Registered:', reg.scope))
+          .catch(err => console.warn('[TypeSense SW] Failed:', err));
+      });
+    }
+  </script>
+  <!-- PWA Install Banner -->
+  <div id="pwaInstallBanner" class="pwa-install-banner" role="dialog" aria-label="Install TypeSense">
+    <div class="pwa-banner-icon">🧠</div>
+    <div class="pwa-banner-text">
+      <div class="pwa-banner-title">Install TypeSense App</div>
+      <div class="pwa-banner-sub">Access your screening dashboard anytime, even offline.</div>
+    </div>
+    <button id="pwaInstallBtn" class="pwa-install-btn">Install</button>
+    <button class="pwa-dismiss-btn" onclick="dismissPWABanner()" aria-label="Dismiss">✕</button>
+  </div>
+
+  <script src="streak.js?v=1"></script>
 </body>
+
 </html>
