@@ -1,26 +1,31 @@
 import sys, os, uuid, traceback, numpy as np
 os.environ["PYTHONUNBUFFERED"] = "1"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from dotenv import load_dotenv
 from model    import predict_risk, load_model
-from database import create_tables, save_session, get_session_count
+from database import (
+    create_tables, save_session, get_session_count,
+    get_or_create_user, get_user_sessions, seed_demo_account
+)
 
 load_dotenv()
 
-app = Flask(__name__)
+FRONTEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend"))
+
+app = Flask(__name__, static_folder=FRONTEND_DIR)
 CORS(app)
 
-print("=== TypeSense Backend Starting ===", flush=True)
+print("=== TypeSense Clinical Backend Starting ===", flush=True)
 try:
     create_tables()
 except Exception as e:
     print(f"[DB] Table creation notice: {e}", flush=True)
 
-# Pre-load model weights into cache immediately on boot
+# Pre-load Random Forest model into cache
 load_model()
-print("=== Server Ready (Port Open) ===", flush=True)
+print("=== Server Ready (Random Forest Engine Active) ===", flush=True)
 
 # ── GROQ CLIENT ──
 try:
@@ -41,11 +46,10 @@ def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
     if not groq_client:
         return None
     models_to_try = [
-        "groq/compound-mini",
-        "groq/compound",
-        "openai/gpt-oss-20b",
-        "qwen/qwen3.6-27b",
-        "openai/gpt-oss-120b"
+        "llama-3.1-8b-instant",
+        "llama3-70b-8192",
+        "llama3-8b-8192",
+        "mixtral-8x7b-32768"
     ]
     for model_name in models_to_try:
         try:
@@ -54,7 +58,7 @@ def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
                 messages=messages,
                 max_tokens=max_tokens,
                 temperature=temperature,
-                timeout=8.0
+                timeout=7.0
             )
             content = res.choices[0].message.content
             if content and content.strip():
@@ -64,12 +68,68 @@ def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
             continue
     return None
 
-STAGE_LABELS = {
-    0: "Healthy",
-    1: "Early Stage Parkinson's",
-    2: "Moderate Stage Parkinson's",
-    3: "Advanced Stage Parkinson's"
-}
+# ── AUTH & USER ROUTES ──
+@app.route('/auth/login', methods=['POST', 'OPTIONS'])
+def auth_login():
+    if request.method == 'OPTIONS':
+        return '', 204
+    try:
+        data = request.get_json() or {}
+        email = data.get('email')
+        name = data.get('name')
+        age_group = data.get('age_group', '18-35')
+        typing_exp = data.get('typing_exp', '5+ years')
+        profession = data.get('profession', 'General')
+        auth_provider = data.get('auth_provider', 'guest')
+        user_id = data.get('user_id')
+
+        user = get_or_create_user(
+            email=email, name=name, age_group=age_group,
+            typing_exp=typing_exp, auth_provider=auth_provider, user_id=user_id,
+            profession=profession
+        )
+        sessions = get_user_sessions(user['id'])
+
+        return jsonify({
+            "status": "success",
+            "user": user,
+            "sessions": sessions,
+            "current_session_num": len(sessions) + 1
+        })
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/auth/demo-seed', methods=['POST', 'OPTIONS'])
+def auth_demo_seed():
+    if request.method == 'OPTIONS':
+        return '', 204
+    try:
+        demo_info = seed_demo_account()
+        user = get_or_create_user(user_id="demo_patient_01")
+        sessions = get_user_sessions("demo_patient_01")
+        return jsonify({
+            "status": "success",
+            "message": "Demo profile with 7 historical sessions ready for Hackathon presentation!",
+            "user": user,
+            "sessions": sessions,
+            "current_session_num": 8
+        })
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/user/history', methods=['GET'])
+def user_history():
+    user_id = request.args.get('user_id')
+    if not user_id:
+        return jsonify({"error": "Missing user_id"}), 400
+    sessions = get_user_sessions(user_id)
+    return jsonify({
+        "user_id": user_id,
+        "sessions": sessions,
+        "total_sessions": len(sessions)
+    })
 
 # ── ANALYZE TYPING ──
 @app.route('/analyze', methods=['POST', 'OPTIONS'])
@@ -77,217 +137,306 @@ def analyze():
     if request.method == 'OPTIONS':
         return '', 204
     try:
-        features = request.get_json()
-        if not features:
-            return jsonify({"error": "No data received"}), 400
+        payload = request.get_json() or {}
+        features = payload.get('features') or payload
+        user_id = payload.get('user_id')
+        if not user_id:
+            return jsonify({"error": "Authentication required. Please sign in or register."}), 401
 
-        risk_score, risk_level, confidence, stage, neuron_pct, all_probs = predict_risk(features)
+        past_sessions = get_user_sessions(user_id)
+        # Cap strictly at 8 sessions max per user
+        session_num = min(8, len(past_sessions) + 1)
+
+        result = predict_risk(features, past_sessions=past_sessions)
         session_id = str(uuid.uuid4())[:8]
 
-        # Safe DB write (never block or fail analysis on DB errors)
         try:
-            save_session(session_id, features, risk_score, risk_level)
+            save_session(
+                session_id=session_id,
+                features=features,
+                risk_score=result['risk_score'],
+                risk_level=result['risk_level'],
+                user_id=user_id,
+                session_num=session_num,
+                status_label=result['status_label']
+            )
         except Exception as db_err:
-            print(f"[DB] Save session warning: {db_err}", flush=True)
+            print(f"[DB] Save session notice: {db_err}", flush=True)
 
-        print(f"[API] Stage:{stage} Score:{risk_score} Level:{risk_level} Conf:{confidence:.3f} Neurons:{neuron_pct}%", flush=True)
+        updated_sessions = get_user_sessions(user_id)
+        # Ensure we return at most 8 sessions in history
+        if len(updated_sessions) > 8:
+            updated_sessions = updated_sessions[:8]
+
         return jsonify({
-            "risk_score":  int(risk_score),
-            "risk_level":  str(risk_level),
-            "confidence":  round(float(confidence), 3),
-            "stage":       int(stage),
-            "neuron_pct":  int(neuron_pct) if neuron_pct is not None else None,
-            "all_probs":   [round(float(p), 3) for p in all_probs],
-            "session_id":  str(session_id),
+            "risk_score": result['risk_score'],
+            "risk_level": result['risk_level'],
+            "status_label": result['status_label'],
+            "stage_title": result['stage_title'],
+            "stage_desc": result['stage_desc'],
+            "confidence": result['confidence'],
+            "trend": result['trend'],
+            "trend_insight": result['trend_insight'],
+            "session_num": session_num,
+            "total_milestone": 8,
+            "is_milestone_completed": session_num >= 8,
+            "session_id": session_id,
+            "sessions_history": updated_sessions
         })
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
-# ── AI EXPLAIN ──
+# ── AI EXPLAIN (GROQ) — DEEP MULTI-BIOMARKER BREAKDOWN ──
 @app.route('/ai-explain', methods=['POST', 'OPTIONS'])
 def ai_explain():
     if request.method == 'OPTIONS':
         return '', 204
 
-    data       = request.get_json() or {}
-    stage      = data.get('stage', 0)
-    score      = data.get('risk_score', 0)
-    neuron_pct = data.get('neuron_pct', None)
-    neuron_str = f"{neuron_pct}%" if neuron_pct is not None else "N/A"
-    avg_hold   = float(data.get('avg_hold') or 100)
-    avg_flight = float(data.get('avg_flight') or 180)
-    cv_hold    = float(data.get('cv_hold') or 0.2)
-    language   = data.get('language', 'english')
+    data         = request.get_json() or {}
+    score        = data.get('risk_score', 25)
+    status_label = data.get('status_label', 'Healthy Rhythm Baseline')
+    session_num  = data.get('session_num', 1)
+    trend        = data.get('trend', 'stable')
+    avg_hold     = float(data.get('avg_hold') or 105)
+    avg_flight   = float(data.get('avg_flight') or 180)
+    cv_hold      = float(data.get('cv_hold') or 0.35)
+    lr_asym      = float(data.get('lr_asymmetry') or 12)
+    language     = data.get('language', 'english').lower()
+    patient_name = data.get('patient_name', 'Patient')
+    age_group    = data.get('age_group', 'Adult')
+    typing_exp   = data.get('typing_exp', 'Regular')
 
-    stage_label = STAGE_LABELS.get(stage, "Healthy")
+    # Pre-evaluate individual metrics
+    hold_status = "Optimal & Smooth" if avg_hold < 130 else ("Elevated Press Duration" if avg_hold > 190 else "Slightly High")
+    flight_status = "Healthy Inter-key Speed" if avg_flight < 280 else ("Delayed Transition Gap" if avg_flight > 450 else "Moderate Gap")
+    rhythm_status = "Consistent & Steady" if cv_hold < 0.40 else ("Irregular Motor Variability" if cv_hold > 0.55 else "Mild Variation")
+    asym_status = "Balanced Hand Execution" if lr_asym < 25 else "Noticeable Asymmetry"
 
     if language == 'hindi':
-        prompt = f"""आप एक चिकित्सा AI सहायक हैं जो टाइपिंग विश्लेषण (पार्किंसंस स्क्रीनिंग) परिणाम समझा रहे हैं।
+        prompt = f"""आप चरक AI (Charak AI) हैं — टाइपसेंस के मुख्य मेडिकल AI स्वास्थ्य विश्लेषक।
+मरीज का विवरण:
+- मरीज का नाम: {patient_name}
+- आयु वर्ग: {age_group} | कंप्यूटर टाइपिंग अनुभव: {typing_exp}
+- सत्र (Session): {session_num}/8
+- समग्र स्थिति: {status_label} (स्कोर: {score}/100)
+- दीर्घकालिक ट्रेंड: {trend}
+- 1. Flight Time (बटन के बीच का समय): {avg_flight:.0f}ms (स्थिति: {flight_status})
+- 2. Key Hold Time (बटन दबाने की अवधि): {avg_hold:.0f}ms (स्थिति: {hold_status})
+- 3. ताल परिवर्तनशीलता (Rhythm CV): {cv_hold:.2f} (स्थिति: {rhythm_status})
+- 4. मोटर संतुलन (Hand Asymmetry): {lr_asym:.0f}ms (स्थिति: {asym_status})
 
-टाइपिंग विश्लेषण परिणाम:
-- अवस्था: {stage_label}
-- जोखिम स्कोर: {score}/100
-- न्यूरॉन जोखिम: {neuron_str}
-- औसत Key Hold Time (बटन दबाने का समय): {avg_hold:.0f}ms
-- औसत Flight Time (बटन के बीच का अंतराल): {avg_flight:.0f}ms
-- ताल परिवर्तनशीलता (Rhythm CV): {cv_hold:.2f}
-
-कृपया स्पष्ट और विस्तृत रिपोर्ट हिंदी (देवनागरी) में दें (150 शब्द):
-1. **परिणाम विश्लेषण**: इस स्कोर और अवस्था का क्या अर्थ है।
-2. **बायोमार्कर संकेत**: hold time और flight time कैसे न्यूरोलॉजिकल बदलाव दर्शाते हैं।
-3. **लक्षण**: किन शुरुआती संकेतों (कंपन, जकड़न, छोटे अक्षर लिखना) पर ध्यान दें।
-4. **डॉक्टरी सलाह**: न्यूरोलॉजिस्ट से क्या परामर्श लें।"""
+कृपया {patient_name} जी के लिए एक अत्यंत विस्तृत, पेशेवर और संरचित क्लिनिकल रिपोर्ट हिंदी (देवनागरी) में दें:
+1. **🔬 Flight Time (कुंजी संक्रमण गति)**: यह क्या मापता है ({avg_flight:.0f}ms), और यह {patient_name} के लिए अच्छा (Good) है या चिंताजनक (Delayed)।
+2. **⏱️ Key Hold Time (प्रेस अवधि)**: डोपामाइन नियंत्रण और उंगलियों के तनाव ({avg_hold:.0f}ms) का विश्लेषण।
+3. **📊 ताल स्थिरता (Rhythm CV Index)**: सब-सेकंड ताल में एकरूपता ({cv_hold:.2f}) की समीक्षा।
+4. **⚖️ हाथ संतुलन (Motor Balance)**: बाएं और दाएं हाथ की गति का तालमेल।
+5. **🩺 समग्र निष्कर्ष व सलाह**: सत्र {session_num}/8 की संपूर्ण समीक्षा और स्पष्ट मार्गदर्शन।"""
 
     elif language == 'hinglish':
-        prompt = f"""Aap ek medical AI assistant hain jo Parkinson's typing screening test explain kar rahe hain. Response friendly Hinglish (Hindi + English mix) mein do.
+        prompt = f"""Aap Charak AI hain — TypeSense ke Senior Medical AI Analyst.
+Patient details:
+- Patient Name: {patient_name}
+- Age: {age_group} | Computer Typing Experience: {typing_exp}
+- Session: {session_num}/8
+- Overall Status: {status_label} (Risk Index: {score}/100)
+- Stability Trend: {trend}
+- 1. Flight Time (Key-to-Key Gap): {avg_flight:.0f}ms (Assessment: {flight_status})
+- 2. Key Hold Duration (Button Press Time): {avg_hold:.0f}ms (Assessment: {hold_status})
+- 3. Rhythm Variability (CV Index): {cv_hold:.2f} (Assessment: {rhythm_status})
+- 4. Hand Asymmetry: {lr_asym:.0f}ms (Assessment: {asym_status})
 
-Typing analysis result:
-- Stage: {stage_label}
-- Risk Score: {score}/100
-- Neurons at risk: {neuron_str}
-- Avg Key Hold Time (button press duration): {avg_hold:.0f}ms
-- Avg Flight Time (gap between keys): {avg_flight:.0f}ms
-- Rhythm variability (CV): {cv_hold:.2f}
-
-Detailed 4-step structured explanation do (150 words max):
-1. **Result Breakdown**: Is score aur stage ka exact clinical meaning.
-2. **Typing Biomarkers**: Hold time aur flight time gaps kaise motor speed reflect karte hain.
-3. **Key Symptoms to Watch**: Tremor, stiffness, slow movement, small handwriting.
-4. **Next Steps**: Neurologist consultation and questions to ask."""
+Detailed, step-by-step comprehensive clinical breakdown do {patient_name} ke liye (Hinglish mix mein):
+1. **🔬 Flight Time Analysis**: Flight time evaluation ({avg_flight:.0f}ms) (Good ya Delayed).
+2. **⏱️ Key Hold Duration**: Key press duration ({avg_hold:.0f}ms) motor timing control.
+3. **📊 Rhythm Consistency (CV Index)**: Keystroke rhythm ki stability ({cv_hold:.2f}).
+4. **⚖️ Motor Symmetry**: Left vs Right hand coordination.
+5. **🩺 Overall Summary & Next Steps**: Session {session_num}/8 ka final takeaway aur {patient_name} ke liye positive recommendation."""
 
     else:
-        prompt = f"""You are Charak AI — a medical AI assistant explaining Parkinson's typing rhythm screening results.
+        prompt = f"""You are Charak AI — Senior Clinical Screening Specialist for TypeSense.
+Patient Profile:
+- Patient Name: {patient_name}
+- Age Group: {age_group} | Computer Typing Experience: {typing_exp}
+- Session: {session_num}/8
+- Overall Status: {status_label} (Score: {score}/100)
+- Multi-session Trend: {trend}
+- 1. Flight Time (Inter-key transition gap): {avg_flight:.0f}ms (Status: {flight_status})
+- 2. Key Hold Duration (Press duration): {avg_hold:.0f}ms (Status: {hold_status})
+- 3. Rhythm Variability Index (CV): {cv_hold:.2f} (Status: {rhythm_status})
+- 4. Bilateral Motor Asymmetry: {lr_asym:.0f}ms (Status: {asym_status})
 
-Typing analysis result:
-- Stage: {stage_label}
-- Risk Score: {score}/100
-- Neurons at risk: {neuron_str}
-- Avg Key Hold Time: {avg_hold:.0f}ms
-- Avg Flight Time: {avg_flight:.0f}ms
-- Rhythm Variability Index: {cv_hold:.2f}
+Provide a personalized, in-depth clinical screening report addressing {patient_name}:
+1. **🔬 Flight Time (Motor Transition Speed)**: How the inter-key timing ({avg_flight:.0f}ms) compares with healthy standards for their background.
+2. **⏱️ Key Hold Duration (Fine Motor Rigidity Index)**: What {avg_hold:.0f}ms press duration indicates regarding dopamine-regulated motor timing.
+3. **📊 Rhythm Variability Index (CV Index)**: Analysis of {cv_hold:.2f} rhythm consistency.
+4. **⚖️ Bilateral Coordination**: Left vs right finger asymmetry balance.
+5. **🩺 Clinical Summary & Longitudinal Guidance**: Clear conclusion for Session {session_num}/8 with personalized guidance for {patient_name}."""
 
-Provide a comprehensive, professional clinical screening breakdown (150 words max):
-1. **Clinical Assessment**: Meaning of Stage ({stage_label}) and Risk Score ({score}/100).
-2. **Motor Biomarkers**: How key hold time ({avg_hold:.0f}ms) and flight time ({avg_flight:.0f}ms) relate to dopamine neuron control.
-3. **Key Symptoms**: Early physical indicators to monitor (resting tremor, stiffness, micrographia).
-4. **Actionable Advice**: Guidance for neurologist evaluation."""
-
-    explanation = generate_groq_completion([{"role": "user", "content": prompt}], max_tokens=350)
+    explanation = generate_groq_completion([{"role": "user", "content": prompt}], max_tokens=550)
 
     if not explanation:
-        # High quality comprehensive local fallback report
-        if stage == 0:
-            if language == 'hindi':
-                explanation = f"**टाइपिंग विश्लेषण रिपोर्ट (स्वस्थ):**\n\n• **परिणाम:** {stage_label} (जोखिम स्कोर: {score}/100)\n• **ताल विश्लेषण:** आपका औसत key hold time {avg_hold:.0f}ms और flight time {avg_flight:.0f}ms बिल्कुल सामान्य है।\n• **स्थिति:** कोई असामान्य मोटर लक्षण नहीं पाए गए हैं।\n• **सलाह:** स्वस्थ जीवनशैली बनाए रखें और नियमित अंतराल पर स्क्रीनिंग करते रहें।"
-            elif language == 'hinglish':
-                explanation = f"**Typing Rhythm Screening Report (Healthy):**\n\n• **Stage & Score:** {stage_label} (Risk Score: {score}/100)\n• **Motor Timing:** Your average key hold time is {avg_hold:.0f}ms and flight time gap is {avg_flight:.0f}ms — perfectly consistent.\n• **Assessment:** No motor timing degradation detected.\n• **Advice:** Keep an active routine and re-screen periodically."
-            else:
-                explanation = f"**Typing Rhythm Screening Report (Healthy):**\n\n• **Stage & Score:** {stage_label} (Risk Score: {score}/100)\n• **Biomarkers:** Key hold time ({avg_hold:.0f}ms) and flight time ({avg_flight:.0f}ms) are within healthy baseline parameters.\n• **Assessment:** Sub-second motor execution is smooth and regular.\n• **Recommendation:** Continue healthy lifestyle and routine annual screenings."
+        # High quality detailed local fallback report
+        if language == 'hindi':
+            explanation = f"""### 📋 विस्तृत बायोमार्कर क्लिनिकल रिपोर्ट (सत्र {session_num}/8)
+
+• **1. 🔬 Flight Time (कुंजी अंतराल - {avg_flight:.0f}ms):**
+  - **स्थिति:** {flight_status}
+  - **अर्थ:** एक कुंजी को छोड़कर दूसरी कुंजी दबाने के बीच का समय। यह आपकी उंगलियों की गति और मस्तिष्क समन्वय को दर्शाता है। आपका मान सामान्य सीमा में है।
+
+• **2. ⏱️ Key Hold Duration ({avg_hold:.0f}ms):**
+  - **स्थिति:** {hold_status}
+  - **अर्थ:** बटन दबाए रखने की अवधि। {avg_hold:.0f}ms की गति दर्शाती है कि उंगलियों में जकड़न (rigidity) नहीं है और मोटर नियंत्रण सुचारू है।
+
+• **3. 📊 ताल स्थिरता सूचकांक (CV - {cv_hold:.2f}):**
+  - **स्थिति:** {rhythm_status}
+  - **अर्थ:** टाइपिंग के दौरान ताल की एकरूपता। कम CV मान मस्तिष्क के स्थिर डोपामाइन मोटर सिग्नल को दर्शाता है।
+
+• **4. ⚖️ मोटर संतुलन ({lr_asym:.0f}ms):**
+  - **स्थिति:** {asym_status} — दोनों हाथों के बीच संतुलित समन्वय।
+
+• **🩺 समग्र निष्कर्ष:** {status_label} (स्कोर: {score}/100)। अपनी दीर्घकालिक स्थिरता बनाए रखने के लिए 8 साप्ताहिक सत्र पूर्ण करें।"""
+        elif language == 'hinglish':
+            explanation = f"""### 📋 Detailed Biomarker Screening Report (Session {session_num}/8)
+
+• **1. 🔬 Flight Time (Key Transition Gap - {avg_flight:.0f}ms):**
+  - **Assessment:** {flight_status}
+  - **Explanation:** Ek key release karke doosri key press karne ke beech ka samay. {avg_flight:.0f}ms inter-key motor transition speed ko healthy aur alert darshata hai.
+
+• **2. ⏱️ Key Hold Duration ({avg_hold:.0f}ms):**
+  - **Assessment:** {hold_status}
+  - **Explanation:** Finger button kitni der hold karti hai. {avg_hold:.0f}ms ka timing smooth muscular control indicate karta hai bina kisi stiffness ke.
+
+• **3. 📊 Rhythm Variability (CV Index - {cv_hold:.2f}):**
+  - **Assessment:** {rhythm_status}
+  - **Explanation:** Keystroke rhythm ki regularity. Consistent rhythm dopamine neuron pathways ki health ko reflect karta hai.
+
+• **4. ⚖️ Motor Symmetry ({lr_asym:.0f}ms):**
+  - **Assessment:** {asym_status} — Left aur Right hand timing balanced hai.
+
+• **🩺 Summary & Guidance:** Overall {status_label} (Score: {score}/100). Aapka typing trend {trend} hai. Weekly sessions continue rakhein!"""
         else:
-            if language == 'hindi':
-                explanation = f"**टाइपिंग विश्लेषण क्लिनिकल रिपोर्ट:**\n\n• **अवस्था व स्कोर:** {stage_label} (जोखिम स्कोर: {score}/100)\n• **बायोमार्कर संकेत:** औसतन key hold time {avg_hold:.0f}ms तथा flight time {avg_flight:.0f}ms दर्ज हुआ है। ताल परिवर्तनशीलता: {cv_hold:.2f}।\n• **लक्षण जिनपर ध्यान दें:** हाथ में हल्का कंपन (resting tremor), मांसपेशियों में जकड़न, चलने की गति धीमी होना, या छोटे अक्षर लिखना (micrographia)।\n• **आगे क्या करें:** घबराएं नहीं। सटीक परामर्श के लिए किसी न्यूरोलॉजिस्ट से मिलें और यह रिपोर्ट उनके साथ साझा करें।"
-            elif language == 'hinglish':
-                explanation = f"**Typing Analysis Clinical Screening Report:**\n\n• **Stage & Score:** {stage_label} (Risk Score: {score}/100)\n• **Biomarker Metrics:** Average key hold time is {avg_hold:.0f}ms and flight time gap is {avg_flight:.0f}ms. Rhythm variability score is {cv_hold:.2f}.\n• **Symptoms to Watch:** Early hand tremor at rest, muscle stiffness, slowed daily movements, or smaller handwriting.\n• **Next Steps:** Screening metrics suggest rhythm variations. Consult a neurologist for detailed clinical evaluation. Ask doctor: 'Are these motor timing variations age-related or neurological?'"
-            else:
-                explanation = f"**Typing Analysis Clinical Screening Report:**\n\n• **Stage & Score:** {stage_label} (Risk Score: {score}/100)\n• **Biomarker Metrics:** Average key hold time is {avg_hold:.0f}ms, key flight time gap is {avg_flight:.0f}ms, with a rhythm variability index of {cv_hold:.2f}.\n• **Clinical Meaning:** Timing fluctuations detected in key press & release intervals. In early Parkinson's, dopamine depletion affects sub-second motor timing long before resting tremors occur.\n• **Recommended Action:** Share these screening parameters with a certified neurologist for formal neurological assessment."
+            explanation = f"""### 📋 Comprehensive Biomarker Screening Report (Session {session_num}/8)
+
+• **1. 🔬 Flight Time (Inter-Key Gap: {avg_flight:.0f}ms):**
+  - **Assessment:** {flight_status}
+  - **Clinical Context:** Measures transition speed between releasing one key and striking the next. Your {avg_flight:.0f}ms interval reflects responsive motor planning.
+
+• **2. ⏱️ Key Hold Duration ({avg_hold:.0f}ms):**
+  - **Assessment:** {hold_status}
+  - **Clinical Context:** Evaluates fine finger release reflexes and muscular tension. {avg_hold:.0f}ms demonstrates agile, non-rigid motor control.
+
+• **3. 📊 Rhythm Variability Index (CV: {cv_hold:.2f}):**
+  - **Assessment:** {rhythm_status}
+  - **Clinical Context:** Measures sub-second rhythm uniformity across continuous typing. Low variability correlates with healthy basal ganglia signaling.
+
+• **4. ⚖️ Motor Symmetry ({lr_asym:.0f}ms):**
+  - **Assessment:** {asym_status} — Demonstrates balanced bilateral hand coordination.
+
+• **🩺 Clinical Summary:** Current status is **{status_label}** (Score: {score}/100). Stability trend is **{trend}**. Continue with your weekly sessions."""
 
     return jsonify({"explanation": explanation}), 200
 
-# ── AI CHAT ──
+    if not explanation:
+        # Fallback templates if Groq API has latency
+        if score <= 35:
+            if language == 'hindi':
+                explanation = f"**टाइपिंग विश्लेषण रिपोर्ट (सत्र {session_num}/8):**\n\n• **परिणाम:** {status_label} (स्कोर: {score}/100)\n• **ताल स्थिरता:** आपका औसत key hold time ({avg_hold:.0f}ms) और ताल परिवर्तनशीलता ({cv_hold:.2f}) पूरी तरह स्वस्थ बेसलाइन के अनुरूप है।\n• **प्रगति:** {trend.capitalize()} ताल दर्ज की गई है। 8 साप्ताहिक सत्र पूरे करके अपनी दीर्घकालिक मोटर स्थिरता बनाए रखें।"
+            elif language == 'hinglish':
+                explanation = f"**Typing Screening Report (Session {session_num}/8):**\n\n• **Status:** {status_label} (Score: {score}/100)\n• **Motor Timing:** Key hold time ({avg_hold:.0f}ms) and flight time ({avg_flight:.0f}ms) bilkul consistent hain.\n• **Progress:** Aapka rhythm {trend} hai. Weekly 8 sessions track karte rahein for long-term motor health monitoring."
+            else:
+                explanation = f"**Typing Screening Report (Session {session_num}/8):**\n\n• **Status:** {status_label} (Score: {score}/100)\n• **Biomarkers:** Key hold duration ({avg_hold:.0f}ms) and variability ({cv_hold:.2f}) are within healthy baseline parameters.\n• **Session Insight:** Rhythm stability is {trend}. Complete 8 weekly sessions to establish long-term clinical confidence."
+        else:
+            if language == 'hindi':
+                explanation = f"**टाइपिंग विश्लेषण क्लिनिकल रिपोर्ट (सत्र {session_num}/8):**\n\n• **स्थिति:** {status_label} (स्कोर: {score}/100)\n• **बायोमार्कर संकेत:** की-प्रेस और रिलीज अंतराल में ताल विचलन (CV: {cv_hold:.2f}) दर्ज हुआ है।\n• **सलाह:** घबराएं नहीं, यह सामान्य थकान या प्रारंभिक मोटर बदलाव हो सकता है। सटीक परामर्श के लिए किसी न्यूरोलॉजिस्ट से यह रिपोर्ट साझा करें।"
+            elif language == 'hinglish':
+                explanation = f"**Typing Clinical Screening Report (Session {session_num}/8):**\n\n• **Status:** {status_label} (Score: {score}/100)\n• **Observations:** Key timing variability ({cv_hold:.2f}) elevated notice hui hai. Trend status: {trend}.\n• **Next Steps:** Screening metrics suggest rhythm variations. Share these parameters with a certified neurologist for formal clinical evaluation."
+            else:
+                explanation = f"**Typing Clinical Screening Report (Session {session_num}/8):**\n\n• **Status:** {status_label} (Score: {score}/100)\n• **Observations:** Sub-second motor fluctuations detected (CV: {cv_hold:.2f}, Hold: {avg_hold:.0f}ms).\n• **Next Steps:** We recommend sharing these screening trends with a neurologist for comprehensive motor evaluation."
+
+    return jsonify({"explanation": explanation}), 200
+
+# ── AI CHAT (GROQ) ──
 @app.route('/ai-chat', methods=['POST', 'OPTIONS'])
 def ai_chat():
     if request.method == 'OPTIONS':
         return '', 204
     try:
-        data         = request.get_json() or {}
-        message      = data.get('message', '')
-        history      = data.get('history', [])
+        data = request.get_json() or {}
+        message = data.get('message', '')
+        history = data.get('history', [])
         test_context = data.get('test_context', None)
 
-        test_info_str = ""
+        test_info = ""
         if test_context:
-            stage_l = STAGE_LABELS.get(test_context.get('stage', 0), "Healthy")
-            test_info_str = f"""
-## Current User Test Metrics (Use this to answer user's questions about their score or timing):
-- Stage: {stage_l}
-- Risk Score: {test_context.get('risk_score', 'N/A')}/100
-- Key Hold Time: {test_context.get('avg_hold', 'N/A')} ms
-- Flight Time (Key Gap): {test_context.get('avg_flight', 'N/A')} ms
-- Rhythm Variability: {test_context.get('cv_hold', 'N/A')}
+            test_info = f"""
+## Current User Context:
+- Status: {test_context.get('status_label', 'Healthy')}
+- Score: {test_context.get('risk_score', 'N/A')}/100
+- Session: {test_context.get('session_num', 1)} of 8
+- Trend: {test_context.get('trend', 'stable')}
+- Key Hold Time: {test_context.get('avg_hold', 'N/A')}ms
+- Flight Time (Key Gap): {test_context.get('avg_flight', 'N/A')}ms
 """
 
-        system_prompt = f"""You are Charak AI — an intelligent health companion built into TypeSense, named after Charaka, the father of Indian medicine who wrote the Charaka Samhita.
-{test_info_str}
-## KEY CONCEPTS IN TYPESENSE (Crucial):
-1. **Flight Time (Key Gap)**: This is the time interval (in milliseconds) between releasing one keyboard key and pressing the next key. It measures inter-key motor transition speed. Higher flight time or high flight time variability indicates motor slowness (bradykinesia) in Parkinson's. It has NOTHING to do with airplane flights.
-2. **Key Hold Time**: The duration (in milliseconds) a key is held down before releasing it. Longer hold times indicate muscle rigidity/stiffness.
-3. **Rhythm Variability**: Consistency of typing rhythm across keystrokes.
-4. **Motor Symmetry**: Difference between left and right hand key timing.
-
-## About Parkinson's Disease:
-- It is a progressive neurological disorder affecting movement due to dopamine neuron loss.
-- Affects 60-80% of dopamine neurons before first tremor appears.
-- Early signs: Subtle tremor, stiffness, slow movement, small handwriting (micrographia).
-
-## Your Rules:
-- When asked about "flight time" or "hold time", ALWAYS explain it as typing rhythm timing in milliseconds.
-- Be friendly, empathetic, clear, and informative.
-- Keep responses under 150 words.
-- Never diagnose — only educate and guide.
-- If asked in Hindi, respond fully in Hindi.
-- If asked in English, respond in English.
-- Always end with encouragement."""
+        system_prompt = f"""You are Charak AI — intelligent health companion for TypeSense, named after Charaka, father of medicine.
+{test_info}
+## RULES:
+1. Explain typing metrics (Hold time, Flight time in ms, Rhythm consistency).
+2. Flight time is the millisecond gap between releasing one key and pressing next.
+3. Be supportive, empathetic, and scientifically responsible. Never give an absolute diagnosis; encourage medical consultation if asked.
+4. If asked in Hindi, answer in Hindi. If English, in English. If Hinglish, friendly Hinglish.
+5. Keep answers under 120 words."""
 
         messages = [{"role": "system", "content": system_prompt}]
         for h in history[-6:]:
             messages.append(h)
         messages.append({"role": "user", "content": message})
 
-        reply = generate_groq_completion(messages, max_tokens=250)
-        
-        # Smart context-aware fallback if Groq API is offline/unavailable
+        reply = generate_groq_completion(messages, max_tokens=220)
         if not reply:
-            msg_lower = message.lower()
-            if "flight" in msg_lower or "gap" in msg_lower:
-                reply = "Flight Time in TypeSense is the gap (in milliseconds) between releasing one key and pressing the next. Increased or irregular flight time is a key early biomarker of motor timing slowness in Parkinson's."
-            elif "hold" in msg_lower or "press" in msg_lower:
-                reply = "Key Hold Time measures how many milliseconds your finger holds down a key. Longer hold times indicate motor rigidity or stiffness."
-            elif "score" in msg_lower or "result" in msg_lower or "stage" in msg_lower:
-                reply = "TypeSense scores range from 0 to 100 based on an LSTM neural net trained on MIT NeuroQWERTY. Stage 0 (0-20) is Healthy, Stage 1 (21-45) Early, Stage 2 (46-70) Moderate, Stage 3 (71+) Advanced."
-            elif "doctor" in msg_lower or "hospital" in msg_lower or "consult" in msg_lower:
-                reply = "Here are 4 questions to ask your neurologist:\n1. Could my typing rhythm variations indicate early motor changes?\n2. Should we conduct a UPDRS motor evaluation?\n3. Do I need a DATscan or neurological MRI?\n4. What lifestyle or physical therapy exercises do you recommend?"
-            else:
-                reply = "Hello! I am Charak AI, your health companion for TypeSense. You can ask me about typing rhythm tests, flight time, hold time, Parkinson's early detection, or questions to ask your doctor. How can I help you today?"
+            reply = "Hello! I am Charak AI. You can ask me about your typing rhythm test, hold time, flight time, 8-session longitudinal tracking, or neurologist questions. How can I help you today?"
 
         return jsonify({"reply": reply})
-
     except Exception as e:
         traceback.print_exc()
-        return jsonify({"reply": "Hello! I am Charak AI. How can I assist you with Parkinson's screening, typing flight times, or TypeSense today?"}), 200
+        return jsonify({"reply": "Hello! I am Charak AI. How can I assist you with TypeSense screening today?"}), 200
 
-# ── ROOT ROUTE ──
+# ── FRONTEND STATIC SERVING ──
 @app.route('/', methods=['GET'])
 def root():
-    return jsonify({
-        "status": "online",
-        "service": "TypeSense Backend",
-        "model": "4-Class LSTM (NumPy Engine)",
-        "health": "/health"
-    }), 200
+    return send_from_directory(FRONTEND_DIR, 'index.html')
 
-# ── HEALTH CHECK ──
+@app.route('/typing.html', methods=['GET'])
+def typing_page():
+    return send_from_directory(FRONTEND_DIR, 'typing.html')
+
+@app.route('/index.html', methods=['GET'])
+def index_page():
+    return send_from_directory(FRONTEND_DIR, 'index.html')
+
+@app.route('/motion.html', methods=['GET'])
+def motion_page():
+    return send_from_directory(FRONTEND_DIR, 'motion.html')
+
+@app.route('/frontend/<path:filename>', methods=['GET'])
+def serve_frontend_alias(filename):
+    return send_from_directory(FRONTEND_DIR, filename)
+
+@app.route('/<path:filename>', methods=['GET'])
+def serve_root_file(filename):
+    file_path = os.path.join(FRONTEND_DIR, filename)
+    if os.path.exists(file_path):
+        return send_from_directory(FRONTEND_DIR, filename)
+    return jsonify({"error": f"File '{filename}' not found"}), 404
+
 @app.route('/health', methods=['GET'])
 def health():
-    try:
-        sessions = get_session_count()
-    except Exception:
-        sessions = 0
     return jsonify({
-        "status":   "running",
-        "model":    "4-Class LSTM (NumPy Engine)",
-        "ai":       groq_client is not None,
-        "sessions": sessions
+        "status": "running",
+        "engine": "Pure Python Random Forest",
+        "groq_ai": groq_client is not None,
+        "total_sessions": get_session_count()
     })
 
 if __name__ == '__main__':

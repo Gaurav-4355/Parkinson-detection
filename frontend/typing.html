@@ -22,50 +22,207 @@
   <div class="nav-links">
     <a href="index.html">← Home</a>
     <a href="#neurologistSection" onclick="event.preventDefault(); showAndInitDoctorSection();">Find Doctor</a>
+    <a href="javascript:void(0)" onclick="openAuthModal()" id="navUserBtn" style="color:var(--gold);">👤 Sign In / Register</a>
   </div>
   <div class="nav-badge">WEBFLEX</div>
 </nav>
 
-<!-- ═══════════ PAGE HEADER ═══════════ -->
-<section class="section" style="padding-bottom:1rem;">
-  <a href="index.html" class="page-back">← Back to Home</a>
-  <div class="section-label" style="color:var(--gold);">&#x2328;&#xFE0F; NeuroType — Typing Rhythm Screening</div>
-  <h2>Your Typing <span style="color:var(--gold)">Reveals More Than You Think</span></h2>
-  <p style="margin-bottom:0;">Just type naturally for a minute. Our AI quietly analyzes your rhythm to screen for early Parkinson’s signals — no special equipment needed, completely private.</p>
-</section>
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 
-<!-- ═══════════ HOW IT WORKS ═══════════ -->
-<div style="background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:2rem 0;margin-bottom:0;">
-  <div style="max-width:900px;margin:0 auto;padding:0 2rem;">
-    <div class="section-label" style="color:var(--gold);margin-bottom:1rem;">How It Works</div>
-    <div class="how-steps">
-      <div class="how-step"><div class="hs-icon">⌨️</div><div class="hs-title">Type</div><div class="hs-desc">Type normally, no rushing</div></div>
-      <div class="how-arrow">→</div>
-      <div class="how-step"><div class="hs-icon">🧠</div><div class="hs-title">AI Listens</div><div class="hs-desc">Detects subtle rhythm patterns</div></div>
-      <div class="how-arrow">→</div>
-      <div class="how-step"><div class="hs-icon">📊</div><div class="hs-title">Analysis</div><div class="hs-desc">Risk score calculated instantly</div></div>
-      <div class="how-arrow">→</div>
-      <div class="how-step"><div class="hs-icon">🏷️</div><div class="hs-title">Charak AI</div><div class="hs-desc">Plain language explanation</div></div>
+<!-- ═══════════ TOAST NOTIFICATION CONTAINER ═══════════ -->
+<div id="toastContainer"></div>
+
+<!-- ═══════════ AUTH MODAL: STEP 1 (GOOGLE SIGN-IN) & STEP 2 (CLINICAL SETUP) ═══════════ -->
+<div id="authModal" class="modal-overlay" style="display:none;">
+  <div class="auth-modal" style="max-width:460px;">
+    
+    <!-- ── STEP 1: GOOGLE AUTHENTICATION FIRST ── -->
+    <div id="authStep1">
+      <div style="font-size:2.4rem;margin-bottom:0.4rem;">🧠</div>
+      <div class="auth-title">Welcome to TypeSense</div>
+      <div class="auth-sub">Sign in with your Google Account to unlock AI-powered motor rhythm screening and record your longitudinal score.</div>
+
+      <!-- MAIN GOOGLE AUTH BUTTON -->
+      <button class="google-auth-btn" id="mainGoogleBtn" onclick="triggerGoogleSignIn()">
+        <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+        Continue with Google
+      </button>
+
+      <div class="auth-divider"><span>OR USE EMAIL</span></div>
+
+      <div class="auth-tabs" style="margin-bottom:1rem;">
+        <button class="auth-tab-btn active" id="tabLoginSub" onclick="toggleEmailMode('login')">Sign In</button>
+        <button class="auth-tab-btn" id="tabRegSub" onclick="toggleEmailMode('register')">Register with Email</button>
+      </div>
+
+      <!-- EMAIL LOGIN FORM -->
+      <div id="emailLoginForm">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="loginEmail" class="form-input" placeholder="name@example.com"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="loginPassword" class="form-input" placeholder="••••••••"/>
+        </div>
+        <button class="guest-btn" style="background:var(--gold);color:#000;border:none;font-weight:700;margin-top:0.4rem;" onclick="submitLogin()">Sign In & Continue →</button>
+      </div>
+
+      <!-- EMAIL REGISTER FORM -->
+      <div id="emailRegForm" style="display:none;">
+        <div class="form-group">
+          <label class="form-label">Full Name <span style="color:var(--gold)">*</span></label>
+          <input type="text" id="emailRegName" class="form-input" placeholder="e.g. Gaurav Sharma"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address <span style="color:var(--gold)">*</span></label>
+          <input type="email" id="emailRegEmail" class="form-input" placeholder="name@example.com"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Create Password <span style="color:var(--gold)">*</span></label>
+          <input type="password" id="emailRegPassword" class="form-input" placeholder="••••••••"/>
+        </div>
+        <button class="guest-btn" style="background:linear-gradient(135deg,var(--gold),#B8860B);color:#000;border:none;font-weight:700;margin-top:0.4rem;" onclick="proceedEmailToProfile()">Next: Profile & Baseline →</button>
+      </div>
+
+      <div style="margin-top:1.4rem;text-align:center;">
+        <a href="index.html" style="font-size:0.82rem;color:var(--gray);text-decoration:none;transition:color 0.2s;" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--gray)'">← Return to Home Page</a>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: CLINICAL BASELINE & PROFILE SETUP ── -->
+    <div id="authStep2" style="display:none;">
+      <div class="google-user-badge">
+        <div class="google-user-avatar" id="badgeAvatar">G</div>
+        <div class="google-user-info">
+          <div class="google-user-name" id="badgeName">Gaurav Sharma</div>
+          <div class="google-user-email" id="badgeEmail">gaurav@gmail.com</div>
+          <div class="google-verified-pill">✓ Google Verified Account</div>
+        </div>
+      </div>
+
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.15rem;margin-bottom:0.2rem;text-align:left;">
+        🩺 Patient Baseline Information
+      </div>
+      <div style="font-size:0.8rem;color:var(--gray);text-align:left;margin-bottom:1.2rem;">
+        Calibrate Parkinson's AI motor models to your age and background.
+      </div>
+
+      <div style="text-align:left;">
+        <!-- PATIENT FULL NAME -->
+        <div class="form-group">
+          <label class="form-label">Patient Full Name <span style="color:var(--gold)">*</span></label>
+          <input type="text" id="patientFullName" class="form-input" placeholder="e.g. Gaurav Sharma" required/>
+        </div>
+
+        <!-- AGE INPUT & PILLS -->
+        <div class="form-group">
+          <label class="form-label">Patient Age <span style="color:var(--gold)">*</span></label>
+          <input type="number" id="patientAgeInput" class="form-input" placeholder="e.g. 52" value="50" min="10" max="110" oninput="syncAgeBracket(this.value)"/>
+          <div class="chip-group" style="margin-top:0.4rem;">
+            <button type="button" class="chip-btn" id="chipAge1" onclick="selectAgeBracket('18-35', 26)">18 – 35 yrs</button>
+            <button type="button" class="chip-btn" id="chipAge2" onclick="selectAgeBracket('36-50', 44)">36 – 50 yrs</button>
+            <button type="button" class="chip-btn active" id="chipAge3" onclick="selectAgeBracket('51-65', 56)">51 – 65 yrs</button>
+            <button type="button" class="chip-btn" id="chipAge4" onclick="selectAgeBracket('65+', 70)">65+ yrs</button>
+          </div>
+        </div>
+
+        <!-- COMPUTER / TYPING EXPERIENCE -->
+        <div class="form-group">
+          <label class="form-label">Computer / Keyboard Typing Experience <span style="color:var(--gold)">*</span></label>
+          <div class="chip-group">
+            <button type="button" class="chip-btn" id="chipExp1" onclick="selectTypingExp('< 1 year')">&lt; 1 Year</button>
+            <button type="button" class="chip-btn" id="chipExp2" onclick="selectTypingExp('1-5 years')">1 – 5 Years</button>
+            <button type="button" class="chip-btn" id="chipExp3" onclick="selectTypingExp('5-10 years')">5 – 10 Years</button>
+            <button type="button" class="chip-btn active" id="chipExp4" onclick="selectTypingExp('10+ years')">10+ Years (Daily)</button>
+          </div>
+        </div>
+
+        <!-- PROFESSION -->
+        <div class="form-group">
+          <label class="form-label">Profession / Work Type</label>
+          <input type="text" id="patientProfession" class="form-input" placeholder="e.g. Software Engineer, Teacher, Homemaker, Retired"/>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:0.8rem;margin-top:1.2rem;">
+        <button class="guest-btn" style="flex:1;" onclick="backToAuthStep1()">← Back</button>
+        <button class="guest-btn" style="flex:2;background:linear-gradient(135deg,var(--gold),#B8860B);color:#000;border:none;font-weight:700;" onclick="submitClinicalProfile()">
+          🚀 Confirm & Start Test →
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════ GOOGLE OAUTH INTERACTIVE POPUP ═══════════ -->
+<div id="googleAuthModal" class="modal-overlay" style="display:none;">
+  <div class="auth-modal" style="max-width:400px;text-align:center;padding:2rem;">
+    <div style="display:flex;justify-content:center;margin-bottom:0.8rem;">
+      <svg width="40" height="40" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+    </div>
+    <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;margin-bottom:0.2rem;">Google Sign-In</div>
+    <div style="font-size:0.82rem;color:var(--gray);margin-bottom:1.5rem;">Authenticate with your Google Account</div>
+
+    <div style="text-align:left;">
+      <div class="form-group">
+        <label class="form-label">Google Account Email <span style="color:var(--gold)">*</span></label>
+        <input type="email" id="gPopupEmail" class="form-input" placeholder="e.g. gaurav.sharma@gmail.com"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Google Account Name <span style="color:var(--gold)">*</span></label>
+        <input type="text" id="gPopupName" class="form-input" placeholder="e.g. Gaurav Sharma"/>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:0.8rem;margin-top:1.2rem;">
+      <button class="guest-btn" style="flex:1;" onclick="closeGooglePopup()">Cancel</button>
+      <button class="guest-btn" style="flex:2;background:#4285F4;color:#fff;border:none;font-weight:700;" onclick="completeGooglePopupAuth()">
+        Verify & Continue →
+      </button>
     </div>
   </div>
 </div>
 
+<!-- ═══════════ PAGE HEADER ═══════════ -->
+<section class="section" style="padding-bottom:1rem;">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">
+    <a href="index.html" class="page-back" style="margin:0;">← Back to Home</a>
+  </div>
+
+  <div class="session-bar">
+    <div style="display:flex;align-items:center;gap:0.8rem;">
+      <span class="session-badge-pill" id="sessionBadge">SESSION 1 of 8 · BASELINE</span>
+      <span id="userNameDisplay" style="font-size:0.88rem;color:var(--white);font-weight:600;">Guest Typist</span>
+    </div>
+    <div style="font-size:0.82rem;color:var(--gray);">
+      <span id="longitudinalIndicator">🎯 Track 8 weekly sessions for longitudinal consistency</span>
+    </div>
+  </div>
+
+  <div class="section-label" style="color:var(--gold);">&#x2328;&#xFE0F; NeuroType — Keystroke Rhythm Screening</div>
+  <h2>Your Typing Rhythm <span style="color:var(--gold)">Reveals Motor Timing</span></h2>
+  <p style="margin-bottom:0;">Type naturally at your comfortable speed. Our AI listens to your keystroke press durations, release gaps, and rhythm consistency without bias toward fast or slow typists.</p>
+</section>
+
 <!-- ═══════════ TYPING TEST ═══════════ -->
-<section class="section" id="typingTestSection">
+<section class="section" id="typingTestSection" style="padding-top:0.5rem;">
   <div class="test-card">
     <div class="test-prompt">
-      <strong>TYPE THIS PARAGRAPH NATURALLY — DO NOT RUSH OR SLOW DOWN:</strong>
-      <span id="promptText">Loading...</span>
+      <strong style="color:var(--gold);">TYPE THIS PARAGRAPH NATURALLY — DO NOT RUSH OR DELIBERATELY SLOW DOWN:</strong>
+      <span id="promptText">Loading typing prompt...</span>
     </div>
     <textarea id="typingArea" placeholder="Start typing here at your normal speed..." rows="5"></textarea>
-    <div class="typing-counter" id="charCount">0 keystrokes captured</div>
+    <div class="typing-counter" id="charCount">0 / 80 keystrokes captured</div>
     <div class="live-metrics">
-      <div class="metric-box"><span class="m-val" id="avgHold">—</span><div class="m-lbl">Finger Speed</div></div>
-      <div class="metric-box"><span class="m-val" id="avgFlight">—</span><div class="m-lbl">Key Gap</div></div>
-      <div class="metric-box"><span class="m-val" id="variability">—</span><div class="m-lbl">Rhythm</div></div>
+      <div class="metric-box"><span class="m-val" id="avgHold">—</span><div class="m-lbl">Finger Hold (ms)</div></div>
+      <div class="metric-box"><span class="m-val" id="avgFlight">—</span><div class="m-lbl">Key Gap (ms)</div></div>
+      <div class="metric-box"><span class="m-val" id="variability">—</span><div class="m-lbl">Rhythm CV</div></div>
       <div class="metric-box"><span class="m-val" id="asymmetry">—</span><div class="m-lbl">Hand Balance</div></div>
     </div>
-    <button class="analyze-btn" id="analyzeBtn" disabled>Type 30 more keystrokes to enable analysis</button>
+    <button class="analyze-btn" id="analyzeBtn" disabled>Type 80 keystrokes to enable analysis</button>
   </div>
 
   <!-- RESULT BOX -->
@@ -73,60 +230,78 @@
     <div class="result-card">
       <div class="result-header">
         <div>
-          <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;">⌨️ NeuroType Screening</div>
-          <div style="font-size:0.82rem;color:var(--gray)">Powered by AI · Instant Results</div>
+          <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;" id="resultSessionTitle">⌨️ NeuroType Screening · Session 1</div>
+          <div style="font-size:0.82rem;color:var(--gray)">AI-Powered Motor Rhythm Biomarker Engine</div>
         </div>
         <div style="display:flex;align-items:center;gap:1rem;">
-          <div class="risk-badge" id="riskBadge">HEALTHY</div>
+          <div class="risk-badge" id="riskBadge">HEALTHY BASELINE</div>
           <div class="score-circle" id="scoreCircle"><span id="scoreNum">0</span><small>/ 100</small></div>
         </div>
       </div>
 
       <div id="stageBanner" style="padding:1.2rem 2.5rem;border-bottom:1px solid var(--border);">
-        <div id="stageTitle" style="font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;margin-bottom:0.3rem;">✅ No Risk Detected</div>
-        <div id="stageDesc" style="font-size:0.88rem;color:var(--gray);"></div>
-        <div id="neuronSection" style="display:none;margin-top:0.8rem;">
-          <div style="font-family:'Space Mono',monospace;font-size:0.68rem;color:var(--gray2);letter-spacing:2px;margin-bottom:0.3rem;">🧠 NEURONS AT RISK</div>
-          <div id="neuronPct" style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.8rem;color:var(--red);">22%</div>
-          <div id="stageNum" style="font-size:0.78rem;color:var(--gray);margin-top:0.2rem;">Stage 1 of 3</div>
-        </div>
+        <div id="stageTitle" style="font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;margin-bottom:0.3rem;">✅ Normal Motor Rhythm</div>
+        <div id="stageDesc" style="font-size:0.88rem;color:var(--gray);">Your typing rhythm is consistent and well within the healthy baseline.</div>
+        <div id="trendMessage" class="motivating-badge" style="display:none;"></div>
       </div>
 
       <div class="result-body">
         <div class="features-grid">
-          <div class="feature-row"><div class="f-label">Key Hold Consistency <span id="f1val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar1" style="width:0%"></div></div></div>
-          <div class="feature-row"><div class="f-label">Flight Time Regularity <span id="f2val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar2" style="width:0%"></div></div></div>
-          <div class="feature-row"><div class="f-label">Rhythm Stability <span id="f3val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar3" style="width:0%"></div></div></div>
+          <div class="feature-row"><div class="f-label">Key Hold Regularity <span id="f1val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar1" style="width:0%"></div></div></div>
+          <div class="feature-row"><div class="f-label">Flight Gap Consistency <span id="f2val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar2" style="width:0%"></div></div></div>
+          <div class="feature-row"><div class="f-label">Rhythm Stability Index <span id="f3val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar3" style="width:0%"></div></div></div>
           <div class="feature-row"><div class="f-label">Motor Symmetry <span id="f4val">—</span></div><div class="bar-bg"><div class="bar-fill" id="bar4" style="width:0%"></div></div></div>
         </div>
-        <div class="chart-section"><div class="chart-title">KEYSTROKE FLIGHT TIME PATTERN (MS)</div><canvas id="timingChart"></canvas></div>
+        
+        <div class="chart-section">
+          <div class="chart-title">CURRENT SESSION: KEYSTROKE FLIGHT TIME PATTERN (MS)</div>
+          <canvas id="timingChart"></canvas>
+        </div>
+
+        <!-- 8-SESSION LONGITUDINAL PROGRESSION BOX -->
+        <div class="longitudinal-box" id="longitudinalBox">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;color:var(--gold);">
+              📅 8-Session Longitudinal Tracking
+            </div>
+            <span class="session-badge-pill" id="longitudinalProgressPill">1 / 8 Recorded</span>
+          </div>
+          
+          <div class="session-timeline" id="timelineNodes"></div>
+
+          <div style="margin-top:1.5rem;">
+            <div class="chart-title">MULTI-SESSION STABILITY TREND</div>
+            <div style="height:200px;position:relative;">
+              <canvas id="longitudinalChart"></canvas>
+            </div>
+          </div>
+        </div>
 
         <!-- CHARAK AI EXPLANATION -->
-        <div id="aiExplanationSection" style="display:none;margin-top:1.5rem;background:rgba(212,168,67,0.06);border:1px solid rgba(212,168,67,0.2);border-radius:14px;padding:1.5rem;">
+        <div id="aiExplanationSection" style="margin-top:1.5rem;background:rgba(212,168,67,0.06);border:1px solid rgba(212,168,67,0.2);border-radius:14px;padding:1.5rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.8rem;margin-bottom:1rem;">
             <div style="display:flex;align-items:center;gap:0.8rem;">
-              <img src="charak_saint.jpg" class="charak-header-img" alt="Charak AI" style="width:42px;height:42px;"/>
+              <img src="charak_saint.jpg" class="charak-header-img" alt="Charak AI"/>
               <div>
-                <div style="font-family:'Syne',sans-serif;font-size:0.75rem;color:var(--gold);">Charak <span style="font-weight:800;">AI</span></div>
-                <div style="font-size:0.65rem;color:var(--gray2);font-family:monospace;">ANCIENT WISDOM · MODERN INTELLIGENCE</div>
+                <div style="font-family:'Syne',sans-serif;font-size:0.82rem;color:var(--gold);font-weight:700;">Charak <span style="font-weight:800;">AI</span> Report</div>
+                <div style="font-size:0.68rem;color:var(--gray2);font-family:monospace;">CLINICAL SCREENING INTELLIGENCE · GROQ POWERED</div>
               </div>
             </div>
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
               <button id="langEn" class="lang-btn lang-active">EN</button>
               <button id="langHi" class="lang-btn">हिंदी</button>
               <button id="langHinglish" class="lang-btn">Hinglish</button>
-              <button id="reAnalyzeBtn" style="background:rgba(212,168,67,0.15);color:var(--gold);border:1px solid rgba(212,168,67,0.3);border-radius:8px;padding:0.3rem 0.8rem;cursor:pointer;font-size:0.75rem;">🔄</button>
+              <button id="reAnalyzeBtn" style="background:rgba(212,168,67,0.15);color:var(--gold);border:1px solid rgba(212,168,67,0.3);border-radius:8px;padding:0.3rem 0.8rem;cursor:pointer;font-size:0.75rem;">🔄 Re-Explain</button>
             </div>
           </div>
-          <div id="aiExplanationText" style="font-size:0.9rem;color:var(--gray);line-height:1.8;"></div>
+          <div id="aiExplanationText" style="font-size:0.92rem;color:var(--white);line-height:1.8;"></div>
         </div>
 
-        <div style="display:flex;gap:0.8rem;margin-top:1.2rem;flex-wrap:wrap;">
-          <button class="analyze-btn" onclick="resetTypingTest()" style="flex:1;background:var(--bg3);color:var(--white);border:1px solid var(--border);">↩ Retry Test</button>
-          <button id="findDoctorBtn" class="analyze-btn" onclick="showNeurologistSection()" style="flex:2;background:linear-gradient(135deg,#06B6D4,#0891B2);display:none;">🏥 Find Neurologist Near You →</button>
-        </div>
-        <div style="text-align:center;margin-top:0.8rem;">
-          <a href="index.html" style="color:var(--gray2);font-size:0.82rem;text-decoration:none;">← Try a different screening method</a>
+        <!-- ACTION BUTTONS: RETRY / REMINDER / DOCTOR -->
+        <div style="display:flex;gap:0.8rem;margin-top:1.4rem;flex-wrap:wrap;align-items:center;">
+          <button class="analyze-btn" onclick="resetTypingTest()" style="flex:1;background:var(--bg3);color:var(--white);border:1px solid var(--border);">↩ Next Session / Retry</button>
+          <button class="reminder-btn" onclick="setWeeklyReminder()">🔔 Set 7-Day Re-test Reminder</button>
+          <button id="findDoctorBtn" class="analyze-btn" onclick="showNeurologistSection()" style="flex:2;background:linear-gradient(135deg,#06B6D4,#0891B2);display:none;">🏥 Consult Neurologist →</button>
         </div>
       </div>
     </div>
@@ -137,7 +312,7 @@
 <div class="section" id="neurologistSection" style="display:none;">
   <div class="section-label">🏥 Next Steps</div>
   <h2>Find Neurologists Near You</h2>
-  <p>Real hospitals near your location — powered by OpenStreetMap.</p>
+  <p>Real hospitals and neurological departments near your location — powered by OpenStreetMap.</p>
   <div class="location-bar">
     <span class="location-icon">📍</span>
     <div class="location-text">
@@ -151,6 +326,7 @@
   <div class="doctors-grid" id="doctorsGrid"><div style="color:var(--gray);text-align:center;padding:2rem;">Loading hospitals...</div></div>
 </div>
 
+<!-- ═══════════ CHARAK CHAT BUBBLE ═══════════ -->
 <div id="chatBubble" style="position:fixed;bottom:2rem;right:2rem;z-index:999;">
   <div id="chatWindow" style="display:none;flex-direction:column;width:360px;height:480px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;margin-bottom:1rem;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
     <div style="padding:1rem 1.2rem;background:linear-gradient(135deg,var(--gold),#B8860B);display:flex;align-items:center;gap:0.8rem;">
@@ -159,7 +335,7 @@
     </div>
     <div id="chatMessages" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.8rem;"></div>
     <div style="padding:0.8rem;border-top:1px solid var(--border);display:flex;gap:0.5rem;">
-      <input id="chatInput" type="text" placeholder="Ask me anything about Parkinson's..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
+      <input id="chatInput" type="text" placeholder="Ask Charak AI about your typing results..." style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.8rem;color:var(--white);font-size:0.85rem;outline:none;"/>
       <button onclick="sendChatMessage()" style="background:var(--gold);color:#000;border:none;border-radius:8px;padding:0.6rem 0.8rem;cursor:pointer;font-weight:700;">↑</button>
     </div>
   </div>
@@ -171,30 +347,16 @@
     <div class="lock">🔐</div>
     <div>
       <h3>Your Privacy is 100% Protected</h3>
-      <p>TypeSense <strong>never stores what you type</strong>. Only anonymous keystroke timing signals are analyzed. Your actual text content is never transmitted.</p>
+      <p>TypeSense <strong>never stores what you type</strong>. Only anonymous keystroke timing and release signals are analyzed. Your raw text is never transmitted or saved.</p>
     </div>
   </div>
 </div>
 
-<footer>TYPESENSE · AI-POWERED · MIT NeuroQWERTY · WEBFLEX · NEUROTYPE</footer>
+<footer>TYPESENSE · AI-POWERED MOTOR SCREENING · 8-SESSION LONGITUDINAL PROTOCOL · WEBFLEX</footer>
 
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(registrations => {
-    for (let reg of registrations) { reg.update(); }
-  });
-}
-function showNeurologistSection() {
-  doctorsLoaded = false;
-  showAndInitDoctorSection();
-}
-function locateUser() {
-  if (typeof locateAndFetch === 'function') locateAndFetch();
-}
-</script>
-<script src="config.js?v=15"></script>
-<script src="script.js?v=15"></script>
-<script src="tests.js?v=15"></script>
-<script src="doctors.js?v=15"></script>
+<script src="config.js?v=17"></script>
+<script src="script.js?v=17"></script>
+<script src="tests.js?v=17"></script>
+<script src="doctors.js?v=17"></script>
 </body>
 </html>
