@@ -183,6 +183,7 @@ def analyze():
 
         result = predict_risk(features, past_sessions=past_sessions)
         session_id = str(uuid.uuid4())[:8]
+        composite_score = data.get('composite_score')
 
         try:
             save_session(
@@ -192,7 +193,8 @@ def analyze():
                 risk_level=result['risk_level'],
                 user_id=user_id,
                 session_num=session_num,
-                status_label=result['status_label']
+                status_label=result['status_label'],
+                composite_score=composite_score
             )
         except Exception as db_err:
             print(f"[DB] Save session notice: {db_err}", flush=True)

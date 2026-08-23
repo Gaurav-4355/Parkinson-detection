@@ -64,6 +64,8 @@ def create_tables():
         cur.execute("ALTER TABLE sessions ADD COLUMN session_num INTEGER DEFAULT 1")
     if 'status_label' not in columns:
         cur.execute("ALTER TABLE sessions ADD COLUMN status_label TEXT DEFAULT 'Healthy Rhythm Baseline'")
+    if 'composite_score' not in columns:
+        cur.execute("ALTER TABLE sessions ADD COLUMN composite_score INTEGER")
 
     conn.commit()
     conn.close()
@@ -176,14 +178,15 @@ def update_user_profile(user_id, name=None, age_group=None, typing_exp=None, pro
     conn.close()
     return dict(row) if row else None
 
-def save_session(session_id, features, risk_score, risk_level, user_id=None, session_num=1, status_label="Healthy Rhythm Baseline"):
+def save_session(session_id, features, risk_score, risk_level, user_id=None, session_num=1, status_label="Healthy Rhythm Baseline", composite_score=None):
     conn = get_connection()
     cur = conn.cursor()
+    final_composite = int(composite_score) if composite_score is not None else int(risk_score)
     cur.execute("""
         INSERT INTO sessions (
             user_id, session_id, session_num, avg_hold, std_hold, avg_flight, std_flight,
-            cv_hold, cv_flight, lr_asymmetry, keystroke_count, risk_score, risk_level, status_label
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            cv_hold, cv_flight, lr_asymmetry, keystroke_count, risk_score, risk_level, status_label, composite_score
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     """, (
         user_id or "guest",
         session_id,
@@ -198,11 +201,12 @@ def save_session(session_id, features, risk_score, risk_level, user_id=None, ses
         features.get('keystroke_count', 0),
         risk_score,
         risk_level,
-        status_label
+        status_label,
+        final_composite
     ))
     conn.commit()
     conn.close()
-    print(f"[DB] Saved session {session_num} for user {user_id} - Score: {risk_score}", flush=True)
+    print(f"[DB] Saved session {session_num} for user {user_id} - Typing Risk: {risk_score}, Composite: {final_composite}", flush=True)
 
 def get_user_sessions(user_id):
     if not user_id:

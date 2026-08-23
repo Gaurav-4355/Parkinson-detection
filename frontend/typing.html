@@ -417,12 +417,17 @@
 
     <div style="display:flex; gap:0.8rem; margin-top:1.2rem; flex-wrap:wrap;">
       <button class="analyze-btn" id="ntStartHandTestBtn" onclick="startNtHandCameraTest()" style="flex:2; background:linear-gradient(135deg,var(--gold),#B8860B); color:#000; font-weight:700;">
-        🎥 Start 10s Tapping Exercise
+        🎥 Start 10s Camera Tapping
       </button>
       <button class="analyze-btn" id="ntManualTapFallbackBtn" onclick="startNtManualTapFallback()" style="flex:1; background:var(--bg3); border:1px solid var(--border); color:var(--white); font-size:0.8rem;">
-        ⌨️ Spacebar Tap Fallback
+        ⌨️ Spacebar Mode
       </button>
     </div>
+
+    <!-- Prominent Direct Tap / Click Target -->
+    <button class="live-tap-action-btn" id="ntLiveTapActionBtn" onclick="registerNtManualTapClick()">
+      🖐️ Tap Here or Press Spacebar (<span id="ntBtnTapCount">0</span> Taps)
+    </button>
   </div>
 </section>
 
@@ -480,9 +485,18 @@
           <span>⌨️</span> Keystroke Hold Duration &amp; Flight Transition Dynamics
         </div>
         <div class="analytics-card-sub">
-          Gold bars show finger hold duration (ms) per key. Cyan curve indicates inter-key flight latency gap (ms). Red highlights indicate elevated motor hesitation.
+          Dual-axis view: Gold bars indicate Hold Duration (ms). Cyan curve plots Inter-Key Flight Gap (ms). Red flags indicate motor hesitation.
         </div>
-        <div class="chart-wrap" style="height:220px;">
+        
+        <!-- Summary Stat Chips -->
+        <div class="chart-stat-chips">
+          <div class="stat-chip"><span class="stat-chip-lbl">⏱️ Avg Hold Time:</span><span class="stat-chip-val gold" id="ntKpHoldVal">95 ms</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">🚀 Avg Flight Gap:</span><span class="stat-chip-val cyan" id="ntKpFlightVal">165 ms</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">📊 Rhythm CV:</span><span class="stat-chip-val green" id="ntKpCvVal">0.18</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">⚖️ Hand Balance:</span><span class="stat-chip-val orange" id="ntKpAsymVal">12 ms</span></div>
+        </div>
+
+        <div class="chart-wrap" style="height:230px;">
           <canvas id="ntKeystrokeChart"></canvas>
         </div>
       </div>
@@ -495,6 +509,13 @@
         <div class="analytics-card-sub">
           Instantaneous drawing speed (px/s) and radial deviation along the Archimedean path.
         </div>
+
+        <!-- Spiral Stat Chips -->
+        <div class="chart-stat-chips">
+          <div class="stat-chip"><span class="stat-chip-lbl">🌀 Avg Velocity:</span><span class="stat-chip-val green" id="ntSpVelVal">88 px/s</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">🎯 Kinetic Tremor:</span><span class="stat-chip-val gold" id="ntSpTremorVal">18%</span></div>
+        </div>
+
         <div class="chart-wrap">
           <canvas id="ntSpiralChart"></canvas>
         </div>
@@ -508,6 +529,14 @@
         <div class="analytics-card-sub">
           Inter-tap intervals (ms) and progressive motor amplitude decay over 10 seconds.
         </div>
+
+        <!-- Hand Tap Stat Chips -->
+        <div class="chart-stat-chips">
+          <div class="stat-chip"><span class="stat-chip-lbl">🖐️ Cadence:</span><span class="stat-chip-val orange" id="ntHpCadenceVal">3.1 Hz</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">📉 Amplitude Decay:</span><span class="stat-chip-val green" id="ntHpDecayVal">6%</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">🔢 Total Taps:</span><span class="stat-chip-val cyan" id="ntHpCountVal">31</span></div>
+        </div>
+
         <div class="chart-wrap">
           <canvas id="ntHandChart"></canvas>
         </div>

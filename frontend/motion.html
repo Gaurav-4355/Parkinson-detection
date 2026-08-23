@@ -234,12 +234,17 @@
 
     <div style="display:flex; gap:0.8rem; margin-top:1.2rem; flex-wrap:wrap;">
       <button class="analyze-btn" id="startHandTestBtn" onclick="startHandCameraTest()" style="flex:2; background:linear-gradient(135deg,var(--gold),#B8860B); color:#000; font-weight:700;">
-        🎥 Start 10s Tapping Exercise
+        🎥 Start 10s Camera Tapping
       </button>
       <button class="analyze-btn" id="manualTapFallbackBtn" onclick="startManualTapFallback()" style="flex:1; background:var(--bg3); border:1px solid var(--border); color:var(--white); font-size:0.8rem;">
-        ⌨️ Spacebar Tap Fallback
+        ⌨️ Spacebar Mode
       </button>
     </div>
+
+    <!-- Prominent Direct Tap / Click Target -->
+    <button class="live-tap-action-btn" id="motLiveTapActionBtn" onclick="registerMotionManualTapClick()">
+      🖐️ Tap Here or Press Spacebar (<span id="motBtnTapCount">0</span> Taps)
+    </button>
   </div>
 </section>
 
@@ -341,6 +346,13 @@
         <div class="analytics-card-sub">
           Kinetic drawing velocity (px/s) and radial deviation along the golden Archimedean spiral.
         </div>
+
+        <!-- Spiral Stat Chips -->
+        <div class="chart-stat-chips">
+          <div class="stat-chip"><span class="stat-chip-lbl">🌀 Avg Velocity:</span><span class="stat-chip-val green" id="motSpVelVal">88 px/s</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">🎯 Kinetic Tremor:</span><span class="stat-chip-val gold" id="motSpTremorVal">18%</span></div>
+        </div>
+
         <div class="chart-wrap">
           <canvas id="motionSpiralChart"></canvas>
         </div>
@@ -354,6 +366,14 @@
         <div class="analytics-card-sub">
           Inter-tap intervals (ms) and progressive motor amplitude decay over 10 seconds.
         </div>
+
+        <!-- Hand Tap Stat Chips -->
+        <div class="chart-stat-chips">
+          <div class="stat-chip"><span class="stat-chip-lbl">🖐️ Cadence:</span><span class="stat-chip-val orange" id="motHpCadenceVal">3.1 Hz</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">📉 Amplitude Decay:</span><span class="stat-chip-val green" id="motHpDecayVal">6%</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">🔢 Total Taps:</span><span class="stat-chip-val cyan" id="motHpCountVal">31</span></div>
+        </div>
+
         <div class="chart-wrap">
           <canvas id="motionHandChart"></canvas>
         </div>
@@ -367,6 +387,14 @@
         <div class="analytics-card-sub">
           Sustained phonation stability, pitch jitter, and amplitude shimmer envelope across 5 seconds.
         </div>
+
+        <!-- Voice Stat Chips -->
+        <div class="chart-stat-chips">
+          <div class="stat-chip"><span class="stat-chip-lbl">🎙️ Phonation Stability:</span><span class="stat-chip-val cyan" id="motVpStabVal">92%</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">〰️ Pitch Jitter:</span><span class="stat-chip-val gold" id="motVpJitterVal">1.2%</span></div>
+          <div class="stat-chip"><span class="stat-chip-lbl">🔊 Amplitude Shimmer:</span><span class="stat-chip-val green" id="motVpShimmerVal">2.1%</span></div>
+        </div>
+
         <div class="chart-wrap" style="height:200px;">
           <canvas id="motionVoiceChart"></canvas>
         </div>

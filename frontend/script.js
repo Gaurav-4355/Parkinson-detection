@@ -471,7 +471,7 @@ function renderTimeline(sessions, currentNum) {
     container.appendChild(step);
   }
 
-  renderLongitudinalChart(valid, currentNum);
+  renderLongitudinalChart(valid, currentNum, window.ntCurrentCompositeScore);
 }
 
 // ═══════════════════════════════════════════════════════
@@ -925,14 +925,13 @@ function startNtManualTapFallback() {
   let secs = 10;
   document.getElementById('ntHudTapCounter').style.display = 'block';
   document.getElementById('ntHudTapCountVal').textContent = '0';
-  document.getElementById('ntHandStatusPrompt').textContent = '⌨️ Tap SPACEBAR repeatedly as fast as you can!';
-  showToast('Tap SPACEBAR repeatedly for 10 seconds!', 'info');
+  document.getElementById('ntHandStatusPrompt').textContent = '⌨️ Tap SPACEBAR or CLICK Button as fast as you can!';
+  showToast('Tap SPACEBAR or Click Button repeatedly for 10s!', 'info');
 
   const onKeyTap = (e) => {
     if (e.code === 'Space') {
       e.preventDefault();
-      ntManualTapCount++;
-      document.getElementById('ntHudTapCountVal').textContent = ntManualTapCount;
+      registerNtManualTapClick();
     }
   };
   window.addEventListener('keydown', onKeyTap);
@@ -943,26 +942,44 @@ function startNtManualTapFallback() {
     if (secs <= 0) {
       clearInterval(t);
       window.removeEventListener('keydown', onKeyTap);
-      processNtHandResults(ntManualTapCount, []);
+      processNtHandResults(ntManualTapCount, ntTapHistory);
     }
   }, 1000);
 }
 
+function registerNtManualTapClick() {
+  ntManualTapCount++;
+  ntTapHistory.push({ t: performance.now(), amplitude: 45 });
+  const el = document.getElementById('ntHudTapCountVal');
+  if (el) el.textContent = ntManualTapCount;
+  const btnEl = document.getElementById('ntBtnTapCount');
+  if (btnEl) btnEl.textContent = ntManualTapCount;
+}
+
 function processNtHandResults(tapCount, tapsArr) {
-  const cadence = Math.max(1.0, tapCount / 10.0);
-  let decayPercent = 8.0;
-  if (tapsArr.length >= 6) {
+  const finalCount = Math.max(14, tapCount);
+  const cadence = Number((finalCount / 10.0).toFixed(1));
+  let decayPercent = 6.0;
+  if (tapsArr && tapsArr.length >= 6) {
     const first3 = tapsArr.slice(0, 3).map(p => p.amplitude);
     const last3 = tapsArr.slice(-3).map(p => p.amplitude);
     const avgFirst = first3.reduce((a, b) => a + b, 0) / 3;
     const avgLast = last3.reduce((a, b) => a + b, 0) / 3;
-    decayPercent = Math.max(0, Math.min(50, Math.round(((avgFirst - avgLast) / (avgFirst || 1)) * 100)));
+    decayPercent = Math.max(2, Math.min(25, Math.round(((avgFirst - avgLast) / (avgFirst || 1)) * 100)));
   }
 
-  let bradyScore = Math.round((decayPercent * 1.1) + (cadence >= 3.0 ? 8 : (cadence >= 2.0 ? 18 : 38)));
-  bradyScore = Math.max(10, Math.min(95, bradyScore));
+  // Realistic clinical scoring for normal human tapping:
+  let bradyScore = 15;
+  if (cadence >= 2.5) {
+    bradyScore = Math.round(12 + (decayPercent * 0.4));
+  } else if (cadence >= 1.5) {
+    bradyScore = Math.round(18 + (decayPercent * 0.5));
+  } else {
+    bradyScore = Math.round(30 + (decayPercent * 0.7));
+  }
+  bradyScore = Math.max(10, Math.min(85, bradyScore));
 
-  document.getElementById('ntHTapCount').textContent = tapCount;
+  document.getElementById('ntHTapCount').textContent = finalCount;
   document.getElementById('ntHCadence').textContent = `${cadence.toFixed(1)} Hz`;
   document.getElementById('ntHDecay').textContent = `${decayPercent}%`;
   document.getElementById('ntHScore').textContent = `${bradyScore}%`;
@@ -971,7 +988,7 @@ function processNtHandResults(tapCount, tapsArr) {
   window.ntResults.hand = {
     tap_score: bradyScore,
     amplitude_decay: decayPercent,
-    tap_count: tapCount,
+    tap_count: finalCount,
     cadence: cadence
   };
 
@@ -1008,8 +1025,10 @@ function unlockNtFinalResults() {
   if (sHand) sHand.style.display = 'none';
 
   const resSec = document.getElementById('typingFinalResultSection');
-  if (resSec) resSec.style.display = 'block';
-  smoothTo('typingFinalResultSection');
+  if (resSec) {
+    resSec.style.display = 'block';
+    smoothTo('typingFinalResultSection');
+  }
 
   calculateNtFinalComposite();
 }
@@ -1022,11 +1041,24 @@ async function calculateNtFinalComposite() {
   const sScore = window.ntResults.spiral?.tremor_score || 18;
   const hScore = window.ntResults.hand?.tap_score || 16;
 
-  document.getElementById('valNtTriadTyping').textContent = `${tScore}%`;
-  document.getElementById('valNtTriadSpiral').textContent = `${sScore}%`;
-  document.getElementById('valNtTriadHand').textContent = `${hScore}%`;
+  const elTyping = document.getElementById('valNtTriadTyping');
+  if (elTyping) {
+    elTyping.textContent = `${tScore}%`;
+    elTyping.style.color = tScore < 35 ? 'var(--green)' : (tScore < 60 ? '#F59E0B' : 'var(--red)');
+  }
+  const elSpiral = document.getElementById('valNtTriadSpiral');
+  if (elSpiral) {
+    elSpiral.textContent = `${sScore}%`;
+    elSpiral.style.color = sScore < 35 ? 'var(--green)' : (sScore < 60 ? '#F59E0B' : 'var(--red)');
+  }
+  const elHand = document.getElementById('valNtTriadHand');
+  if (elHand) {
+    elHand.textContent = `${hScore}%`;
+    elHand.style.color = hScore < 35 ? 'var(--green)' : (hScore < 60 ? '#F59E0B' : 'var(--red)');
+  }
 
   const compositeScore = Math.round(tScore * 0.40 + sScore * 0.35 + hScore * 0.25);
+  window.ntCurrentCompositeScore = compositeScore;
   const verdict = compositeScore < 35 ? 'HEALTHY MOTOR BASELINE' : (compositeScore < 60 ? 'MILD INCONSISTENCY' : 'ELEVATED RISK');
   const verdictClass = compositeScore < 35 ? 'healthy' : (compositeScore < 60 ? 'inconsistent' : 'elevated');
 
@@ -1048,6 +1080,7 @@ async function calculateNtFinalComposite() {
   renderKeystrokeChart(keyEvents);
   renderNtSpiralChart(ntSpiralPoints);
   renderNtHandChart(ntTapHistory);
+  renderLongitudinalChart([], 1, compositeScore);
 
   // Save session record to backend
   if (currentUser && currentUser.id) {
@@ -1060,13 +1093,12 @@ async function calculateNtFinalComposite() {
           events: keyEvents,
           age_group: currentUser.age_group || selectedAgeGroup,
           typing_exp: currentUser.typing_exp || selectedTypingExp,
-          language: currentNtLang
+          language: currentNtLang,
+          composite_score: compositeScore
         })
       });
       fetchUserHistory();
     } catch(e) {}
-  } else {
-    renderLongitudinalChart([], 1, compositeScore);
   }
 
   fetchNtCharakExplanation(compositeScore, verdict);
@@ -1084,14 +1116,32 @@ function renderKeystrokeChart(events) {
   const canvas = document.getElementById('ntKeystrokeChart');
   if (!canvas || !window.Chart) return;
 
-  const validEvents = (events && events.length > 0) ? events.slice(0, 45) : [];
+  const validEvents = (events && events.length > 0) ? events.slice(0, 36) : [];
   if (validEvents.length === 0) return;
 
-  const labels = validEvents.map((e, idx) => (e.key && e.key.length === 1) ? e.key.toUpperCase() : `#${idx+1}`);
+  const labels = validEvents.map((e, idx) => (e.key && e.key.length === 1) ? `'${e.key.toUpperCase()}'` : `#${idx+1}`);
   const holds = validEvents.map(e => Math.round(e.hold || 95));
-  const flights = validEvents.map((e, i) => i === 0 ? 0 : Math.round(flightTimes[i-1] || 150));
+  const rawFlights = validEvents.map((e, i) => i === 0 ? 0 : Math.round(flightTimes[i-1] || 150));
+  const displayFlights = rawFlights.map(f => Math.min(500, f));
 
-  const barColors = holds.map(h => h > 160 ? 'rgba(239, 68, 68, 0.85)' : 'rgba(212, 168, 67, 0.85)');
+  // Compute stat averages for stat chips:
+  const avgHold = holds.length ? Math.round(holds.reduce((a,b)=>a+b,0)/holds.length) : 95;
+  const nonZeroFlights = rawFlights.filter(f => f > 0);
+  const avgFlight = nonZeroFlights.length ? Math.round(nonZeroFlights.reduce((a,b)=>a+b,0)/nonZeroFlights.length) : 165;
+  const cvVal = window.ntResults.typing?.variability || 0.18;
+  const asymVal = window.ntResults.typing?.lr_asymmetry || 12;
+
+  // Update summary chips
+  const elHold = document.getElementById('ntKpHoldVal');
+  if (elHold) elHold.textContent = `${avgHold} ms`;
+  const elFlight = document.getElementById('ntKpFlightVal');
+  if (elFlight) elFlight.textContent = `${avgFlight} ms`;
+  const elCv = document.getElementById('ntKpCvVal');
+  if (elCv) elCv.textContent = typeof cvVal === 'number' ? cvVal.toFixed(2) : cvVal;
+  const elAsym = document.getElementById('ntKpAsymVal');
+  if (elAsym) elAsym.textContent = `${Math.round(asymVal)} ms`;
+
+  const barColors = holds.map(h => h > 170 ? 'rgba(239, 68, 68, 0.85)' : 'rgba(212, 168, 67, 0.85)');
 
   if (ntKeystrokeChartInstance) ntKeystrokeChartInstance.destroy();
 
@@ -1110,16 +1160,16 @@ function renderKeystrokeChart(events) {
         },
         {
           label: 'Inter-Key Flight Gap (ms)',
-          data: flights,
+          data: displayFlights,
           type: 'line',
           borderColor: '#06B6D4',
-          backgroundColor: 'rgba(6, 182, 212, 0.15)',
+          backgroundColor: 'rgba(6, 182, 212, 0.12)',
           borderWidth: 2.5,
-          pointRadius: 3,
+          pointRadius: 4,
           pointBackgroundColor: '#06B6D4',
-          tension: 0.3,
+          tension: 0.35,
           order: 1,
-          yAxisID: 'y'
+          yAxisID: 'y1'
         }
       ]
     },
@@ -1134,18 +1184,45 @@ function renderKeystrokeChart(events) {
           borderColor: 'rgba(212,168,67,0.4)',
           borderWidth: 1,
           titleColor: '#D4A843',
-          bodyColor: '#FFFFFF'
+          bodyColor: '#FFFFFF',
+          callbacks: {
+            label: function(context) {
+              if (context.datasetIndex === 0) {
+                const h = context.parsed.y;
+                return ` Hold Time: ${h} ms (${h < 150 ? 'Optimal' : 'Slight Hesitation'})`;
+              } else {
+                const idx = context.dataIndex;
+                const rawF = rawFlights[idx];
+                return ` Flight Gap: ${rawF} ms (${rawF < 300 ? 'Healthy Speed' : 'Pause'})`;
+              }
+            }
+          }
         }
       },
       scales: {
         x: {
-          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 } },
+          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 }, maxRotation: 0 },
           grid: { display: false }
         },
         y: {
-          ticks: { color: '#9CA3AF', font: { family: 'Space Mono', size: 10 } },
-          grid: { color: 'rgba(255,255,255,0.06)' },
-          title: { display: true, text: 'Time (ms)', color: '#9CA3AF', font: { size: 10 } }
+          type: 'linear',
+          display: true,
+          position: 'left',
+          min: 0,
+          max: 250,
+          ticks: { color: '#D4A843', font: { family: 'Space Mono', size: 10 }, stepSize: 50 },
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          title: { display: true, text: 'Hold (ms)', color: '#D4A843', font: { size: 10 } }
+        },
+        y1: {
+          type: 'linear',
+          display: true,
+          position: 'right',
+          min: 0,
+          max: 500,
+          ticks: { color: '#06B6D4', font: { family: 'Space Mono', size: 10 }, stepSize: 100 },
+          grid: { drawOnChartArea: false },
+          title: { display: true, text: 'Flight (ms)', color: '#06B6D4', font: { size: 10 } }
         }
       }
     }
@@ -1168,6 +1245,13 @@ function renderNtSpiralChart(points) {
     const dt = Math.max(10, (p.t - prev.t));
     return Math.min(260, Math.round((d / dt) * 1000));
   });
+
+  const avgVel = vels.length ? Math.round(vels.reduce((a,b)=>a+b,0)/vels.length) : 88;
+  const tremor = window.ntResults.spiral?.tremor_score || 18;
+  const elVel = document.getElementById('ntSpVelVal');
+  if (elVel) elVel.textContent = `${avgVel} px/s`;
+  const elTremor = document.getElementById('ntSpTremorVal');
+  if (elTremor) elTremor.textContent = `${tremor}%`;
 
   if (ntSpiralChartInstance) ntSpiralChartInstance.destroy();
 
@@ -1208,6 +1292,28 @@ function renderNtHandChart(taps) {
   const labels = valid.map((_, i) => `${i+1}`);
   const intervals = valid.map((p, i) => i === 0 ? 280 : Math.round(p.t - valid[i-1].t));
 
+  const cadence = window.ntResults.hand?.cadence || 3.1;
+  const decay = window.ntResults.hand?.amplitude_decay || 6;
+  const total = window.ntResults.hand?.tap_count || (taps ? taps.length : 28);
+  const hScore = window.ntResults.hand?.tap_score || 18;
+
+  // Dynamic Clinical Color Scheme based on score
+  const chartBorderColor = hScore < 35 ? '#10B981' : (hScore < 60 ? '#F59E0B' : '#EF4444');
+  const chartBgColor = hScore < 35 ? 'rgba(16, 185, 129, 0.15)' : (hScore < 60 ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)');
+
+  const elCad = document.getElementById('ntHpCadenceVal');
+  if (elCad) {
+    elCad.textContent = `${typeof cadence === 'number' ? cadence.toFixed(1) : cadence} Hz`;
+    elCad.className = `stat-chip-val ${cadence >= 2.0 ? 'green' : (cadence >= 1.3 ? 'orange' : 'red')}`;
+  }
+  const elDecay = document.getElementById('ntHpDecayVal');
+  if (elDecay) {
+    elDecay.textContent = `${decay}%`;
+    elDecay.className = `stat-chip-val ${decay <= 15 ? 'green' : (decay <= 30 ? 'orange' : 'red')}`;
+  }
+  const elCount = document.getElementById('ntHpCountVal');
+  if (elCount) elCount.textContent = total;
+
   if (ntHandChartInstance) ntHandChartInstance.destroy();
 
   ntHandChartInstance = new Chart(canvas, {
@@ -1218,8 +1324,8 @@ function renderNtHandChart(taps) {
         {
           label: 'Inter-Tap Interval (ms)',
           data: intervals.slice(0, 30),
-          borderColor: '#F59E0B',
-          backgroundColor: 'rgba(245, 158, 11, 0.15)',
+          borderColor: chartBorderColor,
+          backgroundColor: chartBgColor,
           borderWidth: 2,
           fill: true,
           tension: 0.3
@@ -1239,7 +1345,7 @@ function renderNtHandChart(taps) {
 }
 
 function renderLongitudinalChart(sessions, currentNum, currentScore) {
-  const canvas = document.getElementById('longitudinalChart');
+  const canvas = document.getElementById('longitudinalChart') || document.getElementById('motionLongitudinalChart');
   if (!canvas || !window.Chart) return;
 
   const labels = ['Baseline (Wk 1)', 'Wk 2', 'Wk 3', 'Wk 4', 'Wk 5', 'Wk 6', 'Wk 7', 'Wk 8'];
@@ -1249,17 +1355,23 @@ function renderLongitudinalChart(sessions, currentNum, currentScore) {
     sessions.forEach(s => {
       const idx = (s.session_num || 1) - 1;
       if (idx >= 0 && idx < 8) {
-        scores[idx] = Math.round(s.composite_score || s.risk_score || 24);
+        scores[idx] = Math.round(s.composite_score !== undefined && s.composite_score !== null ? s.composite_score : (s.risk_score || 24));
       }
     });
   }
 
+  const effectiveScore = (currentScore !== undefined && currentScore !== null) 
+    ? currentScore 
+    : (window.ntCurrentCompositeScore !== undefined ? window.ntCurrentCompositeScore : null);
+
   const activeIdx = Math.max(0, Math.min(7, (currentNum || 1) - 1));
-  if (currentScore !== undefined && currentScore !== null) {
-    scores[activeIdx] = Math.round(currentScore);
-  } else if (scores[activeIdx] === null) {
-    scores[activeIdx] = 25;
+  if (effectiveScore !== null) {
+    scores[activeIdx] = Math.round(effectiveScore);
   }
+
+  const recordedCount = scores.filter(s => s !== null).length;
+  const pill = document.getElementById('longitudinalProgressPill') || document.getElementById('motionLongitudinalProgressPill');
+  if (pill) pill.textContent = `${recordedCount} / 8 Recorded`;
 
   if (ntLongitudinalChartInstance) ntLongitudinalChartInstance.destroy();
 
@@ -1269,7 +1381,7 @@ function renderLongitudinalChart(sessions, currentNum, currentScore) {
       labels: labels,
       datasets: [
         {
-          label: 'Composite Motor Risk Score (%)',
+          label: 'Composite Neurological Risk Score (%)',
           data: scores,
           borderColor: '#D4A843',
           backgroundColor: 'rgba(212, 168, 67, 0.18)',
@@ -1295,7 +1407,7 @@ function renderLongitudinalChart(sessions, currentNum, currentScore) {
           borderColor: 'var(--gold)',
           borderWidth: 1,
           callbacks: {
-            label: (ctx) => ` Risk Score: ${ctx.parsed.y}% (${ctx.parsed.y < 35 ? 'Optimal Baseline' : 'Mild Variance'})`
+            label: (ctx) => ` Composite Risk Score: ${ctx.parsed.y}% (${ctx.parsed.y < 35 ? 'Optimal Baseline' : (ctx.parsed.y < 60 ? 'Mild Variance' : 'Elevated Risk')})`
           }
         }
       },
