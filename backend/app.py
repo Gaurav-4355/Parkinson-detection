@@ -43,17 +43,13 @@ except Exception as e:
     print(f"[AI] Groq not available: {e}", flush=True)
 
 def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
-    """Robust Groq completion with model fallback cascade."""
+    """Robust Groq completion with fast fallback."""
     if not groq_client:
         return None
     models_to_try = [
         "llama-3.3-70b-versatile",
-        "llama3-70b-8192",
-        "llama3-8b-8192",
-        "mixtral-8x7b-32768",
-        "llama-3.1-70b-versatile",
         "llama-3.1-8b-instant",
-        "gemma2-9b-it"
+        "llama-3.3-70b-specdec"
     ]
     for model_name in models_to_try:
         try:
@@ -62,13 +58,12 @@ def generate_groq_completion(messages, max_tokens=300, temperature=0.7):
                 messages=messages,
                 max_tokens=max_tokens,
                 temperature=temperature,
-                timeout=7.0
+                timeout=3.0
             )
             content = res.choices[0].message.content
             if content and content.strip():
                 return content.strip()
         except Exception as err:
-            print(f"[Groq AI] Model {model_name} notice: {err}", flush=True)
             continue
     return None
 
@@ -393,13 +388,14 @@ Provide a personalized, in-depth clinical screening report addressing {patient_n
     return jsonify({"explanation": explanation}), 200
 
 # ── AI CHAT (GROQ) ──
+# ── AI CHAT (GROQ + CLINICAL KNOWLEDGE ENGINE) ──
 @app.route('/ai-chat', methods=['POST', 'OPTIONS'])
 def ai_chat():
     if request.method == 'OPTIONS':
         return '', 204
     try:
         data = request.get_json() or {}
-        message = data.get('message', '')
+        message = data.get('message', '').strip()
         history = data.get('history', [])
         test_context = data.get('test_context', None)
 
@@ -415,28 +411,51 @@ def ai_chat():
 - Flight Time (Key Gap): {test_context.get('avg_flight', 'N/A')}ms
 """
 
-        system_prompt = f"""You are Charak AI — intelligent health companion for TypeSense, named after Charaka, father of medicine.
+        system_prompt = f"""You are Charak AI — intelligent health companion for TypeSense, named after Maharishi Charaka, the ancient father of medicine.
 {test_info}
 ## RULES:
-1. Explain typing metrics (Hold time, Flight time in ms, Rhythm consistency).
-2. Flight time is the millisecond gap between releasing one key and pressing next.
-3. Be supportive, empathetic, and scientifically responsible. Never give an absolute diagnosis; encourage medical consultation if asked.
-4. If asked in Hindi, answer in Hindi. If English, in English. If Hinglish, friendly Hinglish.
-5. Keep answers under 120 words."""
+1. Explain typing metrics (Hold time, Flight time in ms, Rhythm consistency, Spiral, Finger Tapping).
+2. Flight time is the millisecond gap between releasing one key and pressing the next.
+3. Hold time is how long a key remains pressed down.
+4. Be supportive, empathetic, and scientifically responsible. Never give an absolute diagnosis; encourage medical consultation if asked.
+5. If asked in Hindi/Hinglish, answer in friendly Hindi/Hinglish. If English, in English.
+6. Keep answers informative, clear, and under 150 words."""
 
         messages = [{"role": "system", "content": system_prompt}]
         for h in history[-6:]:
             messages.append(h)
         messages.append({"role": "user", "content": message})
 
-        reply = generate_groq_completion(messages, max_tokens=220)
+        reply = generate_groq_completion(messages, max_tokens=250)
+
+        # ── SMART CLINICAL FALLBACK ENGINE (when LLM is offline) ──
         if not reply:
-            reply = "Hello! I am Charak AI. You can ask me about your typing rhythm test, hold time, flight time, 8-session longitudinal tracking, or neurologist questions. How can I help you today?"
+            msg_lower = message.lower()
+            if any(w in msg_lower for w in ['flight time', 'flight', 'gap']):
+                reply = "⏱️ **Flight Time (Key Gap)**: Yeh do keys ke beech ka millisecond interval hota hai — yaani ek key chhodne aur agli dabane ka samay. Healthy users mein yeh 120–180ms ke beech smooth aur consistent rehta hai. Sub-clinical motor delay ya hesitation mein flight time irregular ho jata hai."
+            elif any(w in msg_lower for w in ['hold time', 'hold', 'press time']):
+                reply = "⌨️ **Key Hold Time**: Yeh wo duration hai jitni der aap ek specific key ko daba ke rakhte hain (normal: 80–120ms). Bradykinesia (slowed muscle control) ya finger rigidity hone par hold time abnormally lamba (160ms+) ya erratic hone lagta hai."
+            elif any(w in msg_lower for w in ['spiral', 'drawing', 'pencil']):
+                reply = "🌀 **Archimedean Spiral Test**: Isme aapko screen par spiral trace karna hota hai. Clinical AI aapki drawing speed, radial deviation, aur micro-tremors ko track karta hai. Sub-clinical action tremors (4–6 Hz) drawing smoothness ko distort karte hain."
+            elif any(w in msg_lower for w in ['tap', 'finger', 'mds', 'updrs', 'hand']):
+                reply = "🖐️ **MDS-UPDRS Finger Tap Test**: Index finger aur thumb ke rapid tapping exercise se movement cadence, rhythm consistency, aur amplitude fatigue detect hoti hai. Yeh standard international neurological examination scale (UPDRS Part III) par based hai."
+            elif any(w in msg_lower for w in ['parkinson', 'parkinsons', 'kya hai', 'symptom', 'lakshan', 'disease', 'bimaari']):
+                reply = "🧠 **What is Parkinson's?**: Parkinson's ek progressive neurological condition hai jisme brain mein dopamine banane wale cells slowly deplete hote hain. 60–80% neurons khatam hone ke baad hi visible tremor aata hai. TypeSense micro-second motor patterns se isko saalon pehle screen karne mein help karta hai."
+            elif any(w in msg_lower for w in ['doctor', 'neurologist', 'hospital', 'consult', 'ilaaj', 'treatment']):
+                reply = "🏥 **Neurologist Consultation**: Agar aapka composite screening score elevated hai ya aap stiffness, resting tremor, ya balance issues experience kar rahe hain, to Movement Disorder Specialist / Neurologist se clinical evaluation karwayein. TypeSense ki 8-session PDF report unhe dikhana helpful rahega!"
+            elif any(w in msg_lower for w in ['report', 'pdf', 'download', 'score']):
+                reply = "📋 **Clinical PDF Report**: TypeSense aapke 8-week longitudinal data, keystroke metrics, spiral tremor charts, aur AI findings ko ek 3-page comprehensive clinical PDF report mein compile karta hai, jise aap apne doctor ke sath share kar sakte hain."
+            elif any(w in msg_lower for w in ['hello', 'hi', 'namaste', 'hey', 'who are you', 'kon ho', 'kaise ho']):
+                reply = "Namaste! 🪷 I am **Charak AI**, your neurological health assistant on TypeSense. I can explain your typing rhythm biomarkers (hold & flight time), Archimedean spiral test, finger tap cadence, or guide you on when to consult a neurologist. How can I help you today?"
+            else:
+                reply = f"Thank you for asking! Regarding **'{message}'**: TypeSense analyzes motor biomarkers like keystroke hold time, flight intervals, Archimedean spiral curvature, and finger tap cadence. For persistent motor concerns or diagnosis, please consult a qualified neurologist."
+
 
         return jsonify({"reply": reply})
     except Exception as e:
         traceback.print_exc()
-        return jsonify({"reply": "Hello! I am Charak AI. How can I assist you with TypeSense screening today?"}), 200
+        return jsonify({"reply": "Namaste! I am Charak AI. TypeSense analyzes typing timing and motor biomarkers. How can I assist you today?"}), 200
+
 
 # ── MULTI-MODAL ANALYSIS (SPIRAL + VOICE + HAND MOTION EXERCISE) ──
 @app.route('/analyze/multimodal', methods=['POST', 'OPTIONS'])
