@@ -94,9 +94,24 @@ function checkAndSaveStreak(totalSessionCount) {
 
 // ── RENDER STREAK BADGE IN NAVBAR ──
 function renderStreakBadge(streak) {
+  // Never show weekly screening streak badge on home page
+  const pathname = window.location.pathname.toLowerCase();
+  if (pathname.endsWith('index.html') || pathname === '/' || pathname.endsWith('/frontend/') || pathname.endsWith('/frontend')) {
+    const existing = document.getElementById('streakNavBadge');
+    if (existing) existing.remove();
+    return;
+  }
+
+  // Never show streak badge when user is not logged in
+  const authUser = sessionStorage.getItem('typesense_auth_user');
+  if (!authUser) {
+    const existing = document.getElementById('streakNavBadge');
+    if (existing) existing.remove();
+    return;
+  }
+
   let badge = document.getElementById('streakNavBadge');
   if (!badge) {
-    // Inject into navbar if it doesn't exist
     const navRight = document.querySelector('.nav-right') || document.querySelector('.nav-user-wrap');
     if (!navRight) return;
     badge = document.createElement('div');
@@ -266,6 +281,18 @@ function checkPendingReminder() {
 
 // ── INIT (called on page load) ──
 function initStreak() {
+  const pathname = window.location.pathname.toLowerCase();
+  if (pathname.endsWith('index.html') || pathname === '/' || pathname.endsWith('/frontend/') || pathname.endsWith('/frontend')) {
+    const existing = document.getElementById('streakNavBadge');
+    if (existing) existing.remove();
+    return;
+  }
+  const authUser = sessionStorage.getItem('typesense_auth_user');
+  if (!authUser) {
+    const existing = document.getElementById('streakNavBadge');
+    if (existing) existing.remove();
+    return;
+  }
   checkPendingReminder();
   const streak = loadStreak();
   if (streak.currentStreak > 0) renderStreakBadge(streak);
