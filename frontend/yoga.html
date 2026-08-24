@@ -224,9 +224,11 @@
 
       <!-- Live Video & Skeleton Overlay Canvas Container -->
       <div class="vision-stage" id="visionStage">
-        <!-- Live Repetition Counter Badge -->
+        <!-- Live Set & Asana Counter Badge -->
         <div class="live-rep-badge" id="liveRepBadge">
-          <span>🔄</span> Repetition <strong id="currentRepNum" style="color:var(--gold); margin:0 2px;">1</strong> / 3
+          <span>🎯</span> Set <strong id="currentSetNum" style="color:var(--gold); margin:0 2px;">1</strong> / <span id="totalSetCount">2</span>
+          &nbsp;&bull;&nbsp;
+          <span>🧘</span> Asana <strong id="currentAsanaNum" style="color:var(--teal); margin:0 2px;">1</strong> / 3
         </div>
         <video id="yogaVideo" playsinline style="display:none;"></video>
         <canvas id="yogaCanvas" width="640" height="480"></canvas>
@@ -260,6 +262,28 @@
             <div class="hold-timer-text" id="holdTimerText">10s</div>
           </div>
           <div class="hold-status-label" id="holdStatusLabel">HOLDING PERFECT POSE...</div>
+        </div>
+
+        <!-- 10-Second Active Rest & Recovery Overlay -->
+        <div id="restOverlayRing" class="rest-overlay-ring" style="display:none;">
+          <div class="rest-badge-pill">🧘 ACTIVE REST & RECOVERY</div>
+          <div class="rest-circle-wrap">
+            <svg class="rest-svg" viewBox="0 0 100 100">
+              <circle class="rest-bg-circle" cx="50" cy="50" r="44"></circle>
+              <circle class="rest-prog-circle" id="restProgCircle" cx="50" cy="50" r="44"></circle>
+            </svg>
+            <div class="rest-timer-text" id="restTimerText">10s</div>
+          </div>
+          <div class="rest-status-label" id="restStatusLabel">Take deep breaths & relax your muscles</div>
+          <div class="rest-next-label" id="restNextLabel">Next: Vrikshasana (Tree Pose) in 10s...</div>
+          <div class="rest-controls-row">
+            <button class="rest-ctrl-btn rest-pause-btn" id="restPauseBtn" onclick="togglePauseRest()">
+              ⏸️ Pause Rest
+            </button>
+            <button class="rest-ctrl-btn rest-skip-btn" onclick="skipRestCountdown()">
+              ⚡ Skip to Next Pose →
+            </button>
+          </div>
         </div>
       </div>
 
@@ -325,7 +349,10 @@
 
       <!-- Asana Daily Session Progress -->
       <div class="session-progress-card">
-        <div class="prog-title">🏆 Today's Session Progress</div>
+        <div class="prog-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>🏆 Today's Session</span>
+          <span class="set-pill-tag" id="progSetTag">Set 1 of 2</span>
+        </div>
         <div class="prog-steps-list">
           <div class="prog-item" id="progItem0">
             <span class="p-check" id="pCheck0">⚪</span>
@@ -508,6 +535,6 @@
 
 <script src="config.js?v=20"></script>
 <script src="streak.js?v=1"></script>
-<script src="yoga.js?v=2"></script>
+<script src="yoga.js?v=3"></script>
 </body>
 </html>

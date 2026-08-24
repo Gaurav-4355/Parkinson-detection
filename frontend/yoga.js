@@ -1,13 +1,35 @@
-// ── REPETITIONS & RECOVERY ANALYTICS STATE ──
-let currentRepIndex = 1;
-const REPS_PER_ASANA = 3;
+// ── SCIENTIFIC SETS & RECOVERY ANALYTICS STATE ──
+let currentSetIndex     = 1;
+let totalSetsForToday   = 2;
+let isResting           = false;
+let isRestPaused        = false;
+let restRemainingSec    = 10;
+let restTimerInterval   = null;
 let recoveryChartInstance = null;
 
 /**
- * TypeSense — Charak Neuro-Yoga Engine (v2)
+ * TypeSense — Charak Neuro-Yoga Engine (v3 - Clinical Auto-Flow)
  * 60-Day AI Rehabilitation Challenge with Real-Time Joint Angle Pose Tracking,
+ * 10-Second Active Rest Countdown Between Asanas, Multi-Set Scientific Progression,
  * Multi-Language Voice Coach, Hold Countdown, and Daily Alarm Scheduler.
  */
+
+// ── Scientific 60-Day Phase & Set Allocation ──
+function getDailyPrescribedSets(dayNumber) {
+  if (dayNumber <= 15) return 2; // Phase 1 (Days 1-15): Foundation & Posture (2 Sets)
+  if (dayNumber <= 40) return 3; // Phase 2 (Days 16-40): Strength & Vestibular Stability (3 Sets)
+  return 3;                      // Phase 3 (Days 41-60): Advanced Motor Control & Gait (3 Sets)
+}
+
+function getDailyPhaseDetails(dayNumber) {
+  if (dayNumber <= 15) {
+    return { phase: 1, name: 'Phase 1: Foundation & Postural Rigidity', sets: 2, focus: 'Spinal Elongation & Axial Control' };
+  } else if (dayNumber <= 40) {
+    return { phase: 2, name: 'Phase 2: Strength & Vestibular Stability', sets: 3, focus: 'Single-Leg Balance & Proprioception' };
+  } else {
+    return { phase: 3, name: 'Phase 3: Advanced Gait & Coordination', sets: 3, focus: 'Quadriceps Power & Stride Extension' };
+  }
+}
 
 // ── State Management ──
 let currentAsanaIndex = 0;
@@ -113,8 +135,6 @@ const ASANAS = [
         joinHands: "Bring your hands together at chest or overhead.",
         perfectAlign: "Perfect alignment! 10-second hold started!",
         holding: "Balance is steady! Holding for {s} seconds.",
-        repDone: "Great job! Repetition {r} completed!",
-        halfway: "5 seconds left, hold steady!",
         complete: "Fantastic balance! Vrikshasana completed!"
       },
       hindi: {
@@ -124,8 +144,6 @@ const ASANAS = [
         joinHands: "दोनों हाथों को नमस्कार मुद्रा में रखें।",
         perfectAlign: "बिल्कुल सही पोस्चर! 10 सेकंड का होल्ड शुरू हो गया है!",
         holding: "संतुलन बहुत अच्छा है! {s} सेकंड रुकें।",
-        repDone: "शाबाश! रेपिटेशन {r} पूरा हुआ!",
-        halfway: "5 सेकंड और, संतुलन बनाए रखें!",
         complete: "अद्भुत संतुलन! वृक्षासन पूरा हुआ!"
       },
       hinglish: {
@@ -135,8 +153,6 @@ const ASANAS = [
         joinHands: "Hands ko Namaste position me rakhein.",
         perfectAlign: "Perfect alignment! 10 second hold shuru ho gaya hai!",
         holding: "Superb balance! {s} second hold karein.",
-        repDone: "Shabash! Repetition {r} complete ho gaya!",
-        halfway: "5 seconds left, balance banaye rakhein!",
         complete: "Zabardast! Vrikshasana complete ho gaya!"
       }
     }
@@ -205,6 +221,34 @@ function speakCoachMessage(textKey, fallbackText, timeSec = null) {
 
   const now = Date.now();
   if (text === lastSpokenMsg && now - lastSpokenTime < 3000 && timeSec === null) return;
+  lastSpokenTime = now;
+  lastSpokenMsg  = text;
+
+  const subEl = document.getElementById('coachSubtitleText');
+  if (subEl) subEl.textContent = `"${text}"`;
+
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1.0;
+  utterance.pitch = 1.05;
+
+  if (currentLanguage === 'hindi') {
+    utterance.lang = 'hi-IN';
+  } else if (currentLanguage === 'english') {
+    utterance.lang = 'en-US';
+  } else {
+    utterance.lang = 'hi-IN';
+  }
+
+  window.speechSynthesis.speak(utterance);
+}
+
+function speakCustomMessage(text) {
+  if (isVoiceMuted || !text) return;
+  const now = Date.now();
+  if (text === lastSpokenMsg && now - lastSpokenTime < 2200) return;
   lastSpokenTime = now;
   lastSpokenMsg  = text;
 
@@ -394,6 +438,12 @@ function onPoseResults(results) {
     evalResult
   });
 
+  // If user is currently in active rest / break interval, do not trigger pose hold
+  if (isResting) {
+    updateAccuracyGauge(100, isRestPaused ? '⏸️ Rest Break Paused' : '🧘 Active Rest (Breathe & Relax)', false);
+    return;
+  }
+
   // Update Accuracy & Trigger Hold Countdown
   updateAccuracyGauge(evalResult.accuracy, evalResult.feedbackText, evalResult.isCorrect);
 
@@ -568,7 +618,7 @@ function updateAccuracyGauge(score, verdictText, isCorrect = false) {
 
 // ── 10-Second Hold Countdown Engine ──
 function startHoldCountdown() {
-  if (isHoldingPose) return;
+  if (isHoldingPose || isResting) return;
   isHoldingPose = true;
 
   const ringOverlay = document.getElementById('holdOverlayRing');
@@ -614,65 +664,206 @@ function pauseHoldCountdown(feedbackKey, feedbackText) {
   speakCoachMessage(feedbackKey, feedbackText);
 }
 
-// ── On Asana Hold Completed (With 3 Repetitions Counter) ──
+// ── On Asana Hold Completed (With Scientific Multi-Set & Rest Flow) ──
 function onAsanaHoldCompleted() {
   isHoldingPose = false;
+  clearInterval(holdTimerInterval);
 
   const ringOverlay = document.getElementById('holdOverlayRing');
   if (ringOverlay) ringOverlay.style.display = 'none';
 
   playChimeSound('success');
 
-  if (currentRepIndex < REPS_PER_ASANA) {
-    // Current repetition completed -> Advance to next rep
-    showToast(`✅ Repetition ${currentRepIndex} of 3 Complete!`, 'success');
-    speakCoachMessage('repDone', `Great job! Repetition ${currentRepIndex} completed!`, null, currentRepIndex);
-    
-    currentRepIndex++;
-    const repEl = document.getElementById('currentRepNum');
-    if (repEl) repEl.textContent = currentRepIndex;
-
-    const time = document.getElementById(`pTime${currentAsanaIndex}`);
-    if (time) time.innerHTML = `<strong style="color:var(--gold)">Rep ${currentRepIndex}/3</strong>`;
-
-    // Reset hold timer after 2.5s rest
-    setTimeout(() => {
-      holdRemainingSec = 10;
-      const tText = document.getElementById('holdTimerText');
-      if (tText) tText.textContent = '10s';
-      const circle = document.getElementById('holdProgCircle');
-      if (circle) circle.style.strokeDashoffset = 0;
-    }, 2500);
-
-    return;
-  }
-
-  // All 3 reps completed for this Asana!
-  currentRepIndex = 1;
-  const repEl = document.getElementById('currentRepNum');
-  if (repEl) repEl.textContent = '1';
-
   asanaCompleted[currentAsanaIndex] = true;
-  speakCoachMessage('complete');
-  showToast(`🎉 ${ASANAS[currentAsanaIndex].shortName} (All 3 Reps) Completed!`, 'success');
+  showToast(`🎉 ${ASANAS[currentAsanaIndex].shortName} (Set ${currentSetIndex}) Complete!`, 'success');
 
   const item = document.getElementById(`progItem${currentAsanaIndex}`);
   const time = document.getElementById(`pTime${currentAsanaIndex}`);
   const check = document.getElementById(`pCheck${currentAsanaIndex}`);
   if (item) item.classList.add('done');
   if (check) check.textContent = '✅';
-  if (time) time.innerHTML = '<strong style="color:var(--green)">3/3 Reps Done</strong>';
+  if (time) time.innerHTML = `<strong style="color:var(--green)">Set ${currentSetIndex} Done</strong>`;
 
-  const allDone = asanaCompleted.every(v => v === true);
-  if (allDone) {
-    const completeBtn = document.getElementById('completeDailySessionBtn');
-    if (completeBtn) completeBtn.style.display = 'block';
-    setTimeout(() => finishDailyYogaSession(), 1200);
+  // Check if this was the last asana (index 2: Virabhadrasana) in the current set
+  if (currentAsanaIndex === 2) {
+    if (currentSetIndex < totalSetsForToday) {
+      // More sets to do! Start 15s water/recovery break before next set
+      currentSetIndex++;
+      asanaCompleted = [false, false, false];
+      setTimeout(() => {
+        for (let i = 0; i < 3; i++) {
+          const it = document.getElementById(`progItem${i}`);
+          const ch = document.getElementById(`pCheck${i}`);
+          const tm = document.getElementById(`pTime${i}`);
+          if (it) it.classList.remove('done');
+          if (ch) ch.textContent = '⚪';
+          if (tm) tm.textContent = '10s hold';
+        }
+      }, 1000);
+
+      startRestCountdown('set_break', 0, currentSetIndex);
+    } else {
+      // All prescribed sets for today completed!
+      speakCustomMessage(
+        currentLanguage === 'hindi' ? 'शानदार! आज के सभी सेट्स सफलतापूर्वक पूरे हुए!' :
+        currentLanguage === 'english' ? 'Outstanding! You have completed all sets for today!' :
+        'Zabardast! Aaj ke sabhi sets successfully complete ho gaye!'
+      );
+      const completeBtn = document.getElementById('completeDailySessionBtn');
+      if (completeBtn) completeBtn.style.display = 'block';
+      setTimeout(() => finishDailyYogaSession(), 1200);
+    }
   } else {
-    setTimeout(() => {
-      switchAsana((currentAsanaIndex + 1) % 3);
-    }, 2000);
+    // Advance to next asana in the same set with a 10s rest break
+    const nextAsanaIdx = currentAsanaIndex + 1;
+    startRestCountdown('asana_break', nextAsanaIdx, currentSetIndex);
   }
+}
+
+// ── Active 10-Second Rest Countdown Engine ──
+function startRestCountdown(type, targetAsanaIndex, targetSetIndex) {
+  isHoldingPose = false;
+  isResting = true;
+  isRestPaused = false;
+  clearInterval(holdTimerInterval);
+  clearInterval(restTimerInterval);
+
+  const holdRing = document.getElementById('holdOverlayRing');
+  if (holdRing) holdRing.style.display = 'none';
+
+  const restRing = document.getElementById('restOverlayRing');
+  if (restRing) restRing.style.display = 'flex';
+
+  restRemainingSec = (type === 'set_break') ? 15 : 10;
+  const maxRestSec = restRemainingSec;
+
+  const timerText = document.getElementById('restTimerText');
+  const circle    = document.getElementById('restProgCircle');
+  const statusLbl = document.getElementById('restStatusLabel');
+  const nextLbl   = document.getElementById('restNextLabel');
+  const pauseBtn  = document.getElementById('restPauseBtn');
+
+  if (timerText) timerText.textContent = `${restRemainingSec}s`;
+  if (circle) circle.style.strokeDashoffset = 0;
+  if (pauseBtn) pauseBtn.innerHTML = '⏸️ Pause Rest';
+
+  const nextAsana = ASANAS[targetAsanaIndex];
+  if (type === 'set_break') {
+    if (statusLbl) statusLbl.textContent = `🎉 Set ${currentSetIndex - 1} Complete! Take a water break.`;
+    if (nextLbl) nextLbl.textContent = `Next: Set ${targetSetIndex} Starting with ${nextAsana.shortName} in ${restRemainingSec}s...`;
+    
+    if (currentLanguage === 'hindi') {
+      speakCustomMessage(`सेट ${currentSetIndex - 1} पूरा हुआ! 15 सेकंड का आराम लें, पानी पिएं, फिर सेट ${targetSetIndex} शुरू करेंगे।`);
+    } else if (currentLanguage === 'english') {
+      speakCustomMessage(`Set ${currentSetIndex - 1} completed! Take a 15-second recovery break before starting Set ${targetSetIndex}.`);
+    } else {
+      speakCustomMessage(`Set ${currentSetIndex - 1} complete ho gaya! 15 second ka break lein, paani piyein, phir Set ${targetSetIndex} shuru hoga.`);
+    }
+  } else {
+    if (statusLbl) statusLbl.textContent = 'Take deep breaths & relax your muscles';
+    if (nextLbl) nextLbl.textContent = `Next Up: ${nextAsana.shortName} in ${restRemainingSec}s...`;
+
+    if (currentLanguage === 'hindi') {
+      speakCustomMessage(`शाबाश! 10 सेकंड का आराम करें। अपनी मांसपेशियों को ढीला छोड़ें।`);
+    } else if (currentLanguage === 'english') {
+      speakCustomMessage(`Great job! Take a 10-second rest. Relax your arms and breathe deeply.`);
+    } else {
+      speakCustomMessage(`Shabash! 10 second aaram karein aur deep breath lein.`);
+    }
+  }
+
+  playChimeSound('success');
+
+  restTimerInterval = setInterval(() => {
+    if (isRestPaused) return;
+
+    restRemainingSec--;
+    if (timerText) timerText.textContent = `${restRemainingSec}s`;
+    if (circle) {
+      const offset = 276.46 * (1 - (maxRestSec - restRemainingSec) / maxRestSec);
+      circle.style.strokeDashoffset = offset;
+    }
+
+    playChimeSound('tick');
+
+    // Announce next pose countdown at 3s remaining
+    if (restRemainingSec === 3) {
+      if (currentLanguage === 'hindi') {
+        speakCustomMessage(`3... 2... 1... अब तैयार हो जाएं आसन ${targetAsanaIndex + 1}: ${nextAsana.shortName} के लिए।`);
+      } else if (currentLanguage === 'english') {
+        speakCustomMessage(`3... 2... 1... Now get ready for Pose ${targetAsanaIndex + 1}: ${nextAsana.shortName}.`);
+      } else {
+        speakCustomMessage(`3... 2... 1... Ab get ready Asana ${targetAsanaIndex + 1}: ${nextAsana.shortName} ke liye.`);
+      }
+    }
+
+    if (restRemainingSec <= 0) {
+      clearInterval(restTimerInterval);
+      endRestAndProceed(targetAsanaIndex, targetSetIndex);
+    }
+  }, 1000);
+}
+
+function togglePauseRest() {
+  if (!isResting) return;
+  isRestPaused = !isRestPaused;
+  const pauseBtn = document.getElementById('restPauseBtn');
+  if (isRestPaused) {
+    if (pauseBtn) pauseBtn.innerHTML = '▶️ Resume Rest';
+    speakCustomMessage(
+      currentLanguage === 'hindi' ? 'ब्रेक रोक दिया गया है। आराम से समय लें।' :
+      currentLanguage === 'english' ? 'Break paused. Take your time to relax.' :
+      'Break pause ho gaya hai. Aaram se time lein.'
+    );
+    showToast('⏸️ Rest Paused', 'info');
+  } else {
+    if (pauseBtn) pauseBtn.innerHTML = '⏸️ Pause Rest';
+    speakCustomMessage(
+      currentLanguage === 'hindi' ? 'ब्रेक पुनः शुरू हुआ।' :
+      currentLanguage === 'english' ? 'Break resumed.' :
+      'Break resume ho gaya.'
+    );
+    showToast('▶️ Rest Resumed', 'info');
+  }
+}
+
+function skipRestCountdown() {
+  if (!isResting) return;
+  clearInterval(restTimerInterval);
+  let nextAsanaIdx = (currentAsanaIndex + 1) % 3;
+  let nextSetIdx = currentSetIndex;
+  if (currentAsanaIndex === 2) {
+    nextAsanaIdx = 0;
+    nextSetIdx = currentSetIndex + 1;
+  }
+  endRestAndProceed(nextAsanaIdx, nextSetIdx);
+}
+
+function endRestAndProceed(targetAsanaIndex, targetSetIndex) {
+  isResting = false;
+  isRestPaused = false;
+  clearInterval(restTimerInterval);
+
+  const restRing = document.getElementById('restOverlayRing');
+  if (restRing) restRing.style.display = 'none';
+
+  currentSetIndex = targetSetIndex;
+  currentAsanaIndex = targetAsanaIndex;
+
+  updateSetAndAsanaHUD();
+  switchAsana(currentAsanaIndex);
+}
+
+function updateSetAndAsanaHUD() {
+  const setEl = document.getElementById('currentSetNum');
+  const totalSetEl = document.getElementById('totalSetCount');
+  const asanaEl = document.getElementById('currentAsanaNum');
+  const progSetTag = document.getElementById('progSetTag');
+
+  if (setEl) setEl.textContent = currentSetIndex;
+  if (totalSetEl) totalSetEl.textContent = totalSetsForToday;
+  if (asanaEl) asanaEl.textContent = currentAsanaIndex + 1;
+  if (progSetTag) progSetTag.textContent = `Set ${currentSetIndex} of ${totalSetsForToday}`;
 }
 
 // ── Switch Asana Tab ──
@@ -681,6 +872,8 @@ function switchAsana(index) {
   holdRemainingSec = 10;
   isHoldingPose = false;
   clearInterval(holdTimerInterval);
+
+  updateSetAndAsanaHUD();
 
   const asana = ASANAS[index];
 
@@ -874,16 +1067,26 @@ function loadYogaProgress() {
     const sel = document.getElementById('yogaLangSelect');
     if (sel) sel.value = lang;
   }
+  totalSetsForToday = getDailyPrescribedSets(yogaProgressData.currentDay || 1);
   updateTopBadgeUI();
+  updateSetAndAsanaHUD();
 }
 
 function updateTopBadgeUI() {
   const badgeText = document.getElementById('yogaDayBadgeText');
   const streakText = document.getElementById('yogaStreakCount');
   const dayTitle = document.getElementById('currentDayTitle');
+  const daySub = document.getElementById('yogaDaySubtitle');
+
+  totalSetsForToday = getDailyPrescribedSets(yogaProgressData.currentDay || 1);
+  const phaseInfo = getDailyPhaseDetails(yogaProgressData.currentDay || 1);
+
   if (badgeText) badgeText.textContent = `Day ${yogaProgressData.currentDay} / 60`;
   if (streakText) streakText.textContent = `(${yogaProgressData.streak} Streak)`;
   if (dayTitle) dayTitle.textContent = `Day ${yogaProgressData.currentDay}`;
+  if (daySub) {
+    daySub.innerHTML = `<strong>${phaseInfo.name}</strong> &mdash; <span style="color:var(--gold); font-weight:700;">${totalSetsForToday} Sets Required Today</span> (Focus: ${phaseInfo.focus}).`;
+  }
 }
 
 // ── Authentication Check & User Profile Sync ──
