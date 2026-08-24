@@ -1,4 +1,4 @@
-import sys, os, uuid, traceback, numpy as np
+import sys, os, uuid, traceback, datetime, json, numpy as np
 os.environ["PYTHONUNBUFFERED"] = "1"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flask import Flask, request, jsonify, send_from_directory
@@ -642,6 +642,73 @@ Objective multi-modal digital biomarkers provide valuable trend data. Maintain y
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
+# ── YOGA REHABILITATION PROGRESS PERSISTENCE ──
+YOGA_STORE_FILE = os.path.join(os.path.dirname(__file__), 'yoga_progress.json')
+
+def load_yoga_store():
+    if os.path.exists(YOGA_STORE_FILE):
+        try:
+            with open(YOGA_STORE_FILE, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+def save_yoga_store(data):
+    try:
+        with open(YOGA_STORE_FILE, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2)
+    except Exception:
+        pass
+
+@app.route('/yoga/save-session', methods=['POST', 'OPTIONS'])
+def save_yoga_session():
+    if request.method == 'OPTIONS':
+        return '', 204
+    try:
+        data = request.get_json() or {}
+        user_id = data.get('user_id', 'anonymous')
+        day_number = data.get('day_number', 1)
+        accuracy = data.get('accuracy', 90)
+        streak = data.get('streak', 1)
+
+        store = load_yoga_store()
+        user_data = store.get(user_id, {
+            'completed_days': [],
+            'streak': 1,
+            'sessions': []
+        })
+
+        if day_number not in user_data['completed_days']:
+            user_data['completed_days'].append(day_number)
+        user_data['streak'] = streak
+        user_data['sessions'].append({
+            'day': day_number,
+            'accuracy': accuracy,
+            'timestamp': datetime.datetime.utcnow().isoformat()
+        })
+
+        store[user_id] = user_data
+        save_yoga_store(store)
+
+        return jsonify({'status': 'saved', 'completed_days': user_data['completed_days'], 'streak': streak}), 200
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/yoga/progress/<user_id>', methods=['GET'])
+def get_yoga_progress(user_id):
+    try:
+        store = load_yoga_store()
+        user_data = store.get(user_id, {
+            'completed_days': [],
+            'streak': 1,
+            'sessions': []
+        })
+        return jsonify(user_data), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 # ── FRONTEND STATIC SERVING ──
 @app.route('/', methods=['GET'])
 def root():
@@ -658,6 +725,10 @@ def index_page():
 @app.route('/motion.html', methods=['GET'])
 def motion_page():
     return send_from_directory(FRONTEND_DIR, 'motion.html')
+
+@app.route('/yoga.html', methods=['GET'])
+def yoga_page():
+    return send_from_directory(FRONTEND_DIR, 'yoga.html')
 
 @app.route('/frontend/<path:filename>', methods=['GET'])
 def serve_frontend_alias(filename):

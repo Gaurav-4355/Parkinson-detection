@@ -1,8 +1,9 @@
-const CACHE_NAME = 'typesense-v17';
+const CACHE_NAME = 'typesense-v19';
 const ASSETS = [
   'index.html',
   'typing.html',
   'motion.html',
+  'yoga.html',
   'style.css',
   'tests.css',
   'doctors.css',
@@ -10,9 +11,13 @@ const ASSETS = [
   'tests.js',
   'doctors.js',
   'streak.js',
+  'yoga.js',
   'report.js',
   'config.js',
   'charak_saint.jpg',
+  'asana_tadasana.jpg',
+  'asana_vrikshasana.jpg',
+  'asana_virabhadrasana.jpg',
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
@@ -65,7 +70,13 @@ self.addEventListener('push', (event) => {
   const options = {
     body: data.body || 'Your weekly neurological screening session is due. Stay consistent for accurate results.',
     icon: 'charak_saint.jpg',
+  'asana_tadasana.jpg',
+  'asana_vrikshasana.jpg',
+  'asana_virabhadrasana.jpg',
     badge: 'charak_saint.jpg',
+  'asana_tadasana.jpg',
+  'asana_vrikshasana.jpg',
+  'asana_virabhadrasana.jpg',
     tag: 'typesense-session-reminder',
     requireInteraction: true,
     data: { url: data.url || 'typing.html' },

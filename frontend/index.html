@@ -189,6 +189,9 @@
       <a href="#screeningSection" id="navTakeTestBtn" class="nav-take-test-btn" onclick="handleTakeTestClick(event)">
         ⚡ Take Test
       </a>
+      <a href="javascript:void(0)" class="nav-yoga-btn" onclick="handleYogaNavClick(event)" title="Start 60-Day Charak Neuro-Yoga Challenge">
+        <span class="yoga-fire">🔥</span> 60-Day Yoga
+      </a>
       <a href="#parkinsonsInfo">What is Parkinson's?</a>
       <a href="https://physionet.org/content/nqmitcsxpd/1.0.0/" target="_blank" rel="noopener noreferrer"
         class="nav-physionet-btn" title="MIT neuroQWERTY Parkinson's Keystroke Dataset on PhysioNet">
@@ -218,7 +221,7 @@
       <div class="stat-pill"><span class="num">₹0</span><span class="lbl">Cost to User</span></div>
     </div>
     <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin-top:2rem;">
-      <button class="btn-primary btn-bounce" onclick="handleTakeTestClick(event)">🚀 Start Test →</button>
+      <button class="btn-primary btn-bounce" onclick="handleTakeTestClick(event)">🚀 Start Screening Test →</button>
     </div>
   </section>
 
@@ -423,6 +426,47 @@
       }
     }
 
+    
+    // ── STRICT AUTH & REDIRECT HANDLERS ──
+    let pendingRedirectUrl = null;
+
+    function handleYogaNavClick(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      const authUser = sessionStorage.getItem('typesense_auth_user');
+      if (!authUser) {
+        pendingRedirectUrl = 'yoga.html';
+        openAuthModal();
+        showToast('🔒 Please sign in to start and record your 60-Day Yoga Challenge!', 'warning');
+        return false;
+      }
+      window.location.href = 'yoga.html';
+      return false;
+    }
+
+    function startSelectedTrack(url) {
+      const authUser = sessionStorage.getItem('typesense_auth_user');
+      if (!authUser) {
+        pendingRedirectUrl = url;
+        openAuthModal();
+        showToast('🔒 Please sign in or create an account first.', 'warning');
+        return;
+      }
+      window.location.href = url;
+    }
+
+    function checkPostAuthRedirect() {
+      if (pendingRedirectUrl) {
+        const dest = pendingRedirectUrl;
+        pendingRedirectUrl = null;
+        window.location.href = dest;
+      } else {
+        smoothTo('screeningSection');
+      }
+    }
+
     function handleTakeTestClick(e) {
       if (e) e.preventDefault();
       if (currentHomeUser && currentHomeUser.email) {
@@ -499,7 +543,7 @@
 
     async function completeGooglePopupAuth() {
       const email = document.getElementById('gPopupEmail')?.value.trim();
-      let name = document.getElementById('gPopupName')?.value.trim();
+      const name = document.getElementById('gPopupName')?.value.trim();
 
       if (!email || !email.includes('@')) {
         showToast('Please enter your Google Account email.', 'warning');
@@ -524,8 +568,8 @@
           sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
           renderHomeUserUI();
           closeAuthModal();
-          smoothTo('screeningSection');
-          showToast(`Signed in as ${currentHomeUser.name}! Please choose your screening test.`, 'success');
+          showToast(`Signed in as ${currentHomeUser.name}!`, 'success');
+          checkPostAuthRedirect();
           return;
         }
       } catch (e) { }
@@ -573,8 +617,8 @@
           sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
           renderHomeUserUI();
           closeAuthModal();
-          smoothTo('screeningSection');
-          showToast(`Welcome ${currentHomeUser.name}! Select your test option below.`, 'success');
+          showToast(`Welcome ${currentHomeUser.name}!`, 'success');
+          checkPostAuthRedirect();
           return;
         }
       } catch (e) { }
@@ -583,8 +627,8 @@
       sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
       renderHomeUserUI();
       closeAuthModal();
-      smoothTo('screeningSection');
-      showToast(`Welcome ${currentHomeUser.name}! Select your test option below.`, 'success');
+      showToast(`Welcome ${currentHomeUser.name}!`, 'success');
+      checkPostAuthRedirect();
     }
 
     async function submitLogin() {
@@ -606,8 +650,8 @@
           sessionStorage.setItem('typesense_auth_user', JSON.stringify(currentHomeUser));
           renderHomeUserUI();
           closeAuthModal();
-          smoothTo('screeningSection');
-          showToast(`Welcome back, ${currentHomeUser.name}! Choose your test option.`, 'success');
+          showToast(`Welcome back, ${currentHomeUser.name}!`, 'success');
+          checkPostAuthRedirect();
         }
       } catch (e) {
         showToast('Sign-in processed.', 'info');

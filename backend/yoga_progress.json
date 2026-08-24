@@ -1,0 +1,25 @@
+{
+  "usr_gaurav": {
+    "completed_days": [
+      1
+    ],
+    "streak": 1,
+    "sessions": [
+      {
+        "day": 1,
+        "accuracy": 96,
+        "timestamp": "2026-08-24T05:26:34.691650"
+      },
+      {
+        "day": 1,
+        "accuracy": 95,
+        "timestamp": "2026-08-24T05:27:09.852197"
+      },
+      {
+        "day": 1,
+        "accuracy": 95,
+        "timestamp": "2026-08-24T05:40:13.752304"
+      }
+    ]
+  }
+}
