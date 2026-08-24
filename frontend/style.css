@@ -2721,3 +2721,120 @@ footer {
 .yoga-showcase-card:hover .ysc-card-img {
   transform: scale(1.03);
 }
+
+
+/* ═══════════════════════════════════════════════════════
+   YOGA RECOVERY ANALYTICS & LIVE REPETITION COUNTER
+═══════════════════════════════════════════════════════ */
+.nav-recovery-btn {
+  background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.06));
+  border: 1px solid rgba(6,182,212,0.45);
+  color: var(--teal);
+  font-family: 'Space Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.35rem 0.85rem;
+  border-radius: 100px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.25s ease;
+}
+.nav-recovery-btn:hover {
+  background: rgba(6,182,212,0.3);
+  border-color: var(--teal);
+  box-shadow: 0 0 16px rgba(6,182,212,0.4);
+  transform: translateY(-1px);
+}
+
+.live-rep-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background: rgba(6,8,16,0.85);
+  border: 1px solid rgba(212,168,67,0.45);
+  color: var(--gold);
+  font-family: 'Space Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.3rem 0.75rem;
+  border-radius: 100px;
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  z-index: 10;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+}
+
+.recovery-modal-content {
+  max-width: 760px;
+  width: 95%;
+  max-height: 88vh;
+  overflow-y: auto;
+  text-align: left;
+  background: #0b101d;
+  border: 1px solid rgba(6,182,212,0.4);
+  border-radius: 20px;
+  padding: 2rem;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 30px rgba(6,182,212,0.15);
+}
+
+.recovery-insight-banner {
+  background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(16,185,129,0.12));
+  border: 1px solid rgba(6,182,212,0.35);
+  border-radius: 14px;
+  padding: 1rem 1.4rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.recovery-insight-icon {
+  font-size: 2.2rem;
+  flex-shrink: 0;
+}
+.recovery-insight-text {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #E2E8F0;
+}
+.recovery-insight-text strong {
+  color: var(--teal);
+}
+
+.recovery-chart-wrap {
+  background: rgba(13,19,33,0.9);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+  height: 280px;
+  position: relative;
+}
+
+.recovery-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.recovery-stat-box {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 0.9rem;
+  text-align: center;
+}
+.recovery-stat-box .rs-val {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 1.3rem;
+  margin-bottom: 0.2rem;
+}
+.recovery-stat-box .rs-lbl {
+  font-size: 0.72rem;
+  color: var(--gray);
+  line-height: 1.3;
+}

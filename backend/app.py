@@ -162,6 +162,7 @@ def user_update_profile():
 
 # ── ANALYZE TYPING ──
 @app.route('/analyze', methods=['POST', 'OPTIONS'])
+@app.route('/predict', methods=['POST', 'OPTIONS'])
 def analyze():
     if request.method == 'OPTIONS':
         return '', 204
@@ -178,7 +179,7 @@ def analyze():
 
         result = predict_risk(features, past_sessions=past_sessions)
         session_id = str(uuid.uuid4())[:8]
-        composite_score = data.get('composite_score')
+        composite_score = payload.get('composite_score')
 
         try:
             save_session(

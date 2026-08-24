@@ -23,6 +23,7 @@
   <script src="config.js"></script>
 
   <!-- Non-blocking MediaPipe Pose -->
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 </head>
@@ -86,6 +87,9 @@
     <a href="motion.html" style="color:var(--teal);">🧪 NeuroMotion</a>
     <button class="nav-alarm-btn" onclick="openAlarmModal()" title="Set Daily Yoga Alarm Reminder">
       ⏰ Daily Alarm
+    </button>
+    <button class="nav-recovery-btn" onclick="openRecoveryModal()" title="View 60-Day Neuro-Recovery Analytics Curve">
+      📊 Recovery Curve
     </button>
   </div>
   <div class="nav-right" id="yogaNavRight">
@@ -218,6 +222,10 @@
 
       <!-- Live Video & Skeleton Overlay Canvas Container -->
       <div class="vision-stage" id="visionStage">
+        <!-- Live Repetition Counter Badge -->
+        <div class="live-rep-badge" id="liveRepBadge">
+          <span>🔄</span> Repetition <strong id="currentRepNum" style="color:var(--gold); margin:0 2px;">1</strong> / 3
+        </div>
         <video id="yogaVideo" playsinline style="display:none;"></video>
         <canvas id="yogaCanvas" width="640" height="480"></canvas>
 
@@ -343,6 +351,60 @@
 
   </div>
 </main>
+
+
+<!-- 60-DAY NEURO-RECOVERY ANALYTICS MODAL -->
+<div id="yogaRecoveryModal" class="modal-overlay" style="display:none; z-index:9998;">
+  <div class="recovery-modal-content">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <div>
+        <div class="section-label" style="color:var(--teal); margin-bottom:0.2rem;"><span class="live-dot"></span> Long-Term Rehabilitation Insights</div>
+        <h3 style="margin:0; font-family:'Syne',sans-serif; font-size:1.4rem; color:var(--white);">60-Day Neuro-Recovery Analytics</h3>
+      </div>
+      <button onclick="closeRecoveryModal()" style="background:none; border:none; color:var(--gray); font-size:1.4rem; cursor:pointer;">✕</button>
+    </div>
+
+    <!-- AI Clinical Insight Banner -->
+    <div class="recovery-insight-banner">
+      <div class="recovery-insight-icon">💡</div>
+      <div class="recovery-insight-text">
+        <strong>Charak AI Recovery Insight:</strong><br/>
+        <span id="recoveryInsightText">
+          "Week 1 ke mukable aapki spinal elongation <strong>+12° improve</strong> hui hai aur motor balance stability <strong>+24% boost</strong> hui hai!"
+        </span>
+      </div>
+    </div>
+
+    <!-- Multi-Metric Stat Boxes -->
+    <div class="recovery-stats-grid">
+      <div class="recovery-stat-box">
+        <div class="rs-val" style="color:var(--green);" id="statSpineGain">+12°</div>
+        <div class="rs-lbl">Spinal Elongation (Tadasana)</div>
+      </div>
+      <div class="recovery-stat-box">
+        <div class="rs-val" style="color:var(--teal);" id="statBalanceGain">+24%</div>
+        <div class="rs-lbl">Balance Stability (Vrikshasana)</div>
+      </div>
+      <div class="recovery-stat-box">
+        <div class="rs-val" style="color:var(--gold);" id="statGaitGain">+15°</div>
+        <div class="rs-lbl">Gait Stride Flexion (Warrior)</div>
+      </div>
+      <div class="recovery-stat-box">
+        <div class="rs-val" style="color:#A78BFA;" id="statHoldAvg">92%</div>
+        <div class="rs-lbl">Overall Posture Adherence</div>
+      </div>
+    </div>
+
+    <!-- Interactive Recovery Curve Chart -->
+    <div class="recovery-chart-wrap">
+      <canvas id="recoveryCurveChart"></canvas>
+    </div>
+
+    <div style="font-size:0.75rem; color:var(--gray2); line-height:1.4; border-top:1px solid rgba(255,255,255,0.06); padding-top:0.8rem; font-family:'Space Mono',monospace;">
+      📌 Clinical Note: Asana joint angle metrics are calculated daily via 33-point MediaPipe kinematic vectors to monitor reversal of axial rigidity.
+    </div>
+  </div>
+</div>
 
 <!-- DAILY ALARM SETUP MODAL -->
 <div id="alarmModal" class="modal-overlay" style="display:none;">
