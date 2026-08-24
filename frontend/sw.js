@@ -70,13 +70,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: data.body || 'Your weekly neurological screening session is due. Stay consistent for accurate results.',
     icon: 'charak_saint.jpg',
-  'asana_tadasana.jpg',
-  'asana_vrikshasana.jpg',
-  'asana_virabhadrasana.jpg',
     badge: 'charak_saint.jpg',
-  'asana_tadasana.jpg',
-  'asana_vrikshasana.jpg',
-  'asana_virabhadrasana.jpg',
     tag: 'typesense-session-reminder',
     requireInteraction: true,
     data: { url: data.url || 'typing.html' },
