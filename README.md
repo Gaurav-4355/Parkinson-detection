@@ -17,7 +17,7 @@ It leverages **LSTM (Long Short-Term Memory)** neural networks and **AI-driven m
 - **Fully Responsive**: Optimized for both Desktop and Mobile (Android/iOS) devices.
 
 ### ⚙️ Backend (AI & Logic)
-- **NeuroType LSTM**: 4-Class Long Short-Term Memory neural network for typing rhythm analysis.
+- **NeuroType RANDOM FOREST**: 4-Class Long Short-Term Memory neural network for typing rhythm analysis.
 - **Charak AI Integration**: Real-time multi-lingual explanations (English, Hindi, Hinglish) using Llama-3 (Groq API).
 - **Secure API**: Flask-based RESTful API for handling image/video analysis and AI queries.
 - **Data Privacy**: Media processing is handled anonymously; raw videos/keystrokes are never permanently stored.
@@ -34,9 +34,8 @@ It leverages **LSTM (Long Short-Term Memory)** neural networks and **AI-driven m
 
 ### Backend
 - **Framework**: Python (Flask).
-- **Deep Learning**: PyTorch (LSTM Models).
 - **Data Science**: Scikit-learn, NumPy, SciPy, Pandas.
-- **AI/LLM**: Groq (Llama-3-70B) for medical biomarker explanation.
+- **AI/LLM**: Groq (Llama-3-70B) for medical biomarker explanation,Random forest.
 - **Database**: SQLite (for secure logging and analytics).
 
 ---
